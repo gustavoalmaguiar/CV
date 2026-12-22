@@ -17,9 +17,12 @@
     "crash": "node tools/test/crash.mjs",
     "gait": "node tools/test/gait.mjs",
     "wheels": "node tools/test/wheels.mjs",
-    "flight": "node tools/test/flight.mjs"
+    "flight": "node tools/test/flight.mjs",
+    "deploy": "sh tools/deploy.sh",
+    "live": "node tools/test/live.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "^24.0.0"
-  }
+  },
+  "homepage": "https://gustavoaaguiar.com"
 }

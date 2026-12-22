@@ -54,6 +54,8 @@ npm run ablate -- 0       # what each part of the frame costs
 npm run hitch -- 1        # CPU profile of the flight from stop 1 to 2
 ```
 
+Live at https://gustavoaaguiar.com. `npm run deploy` checks and copies `site/` to the ssh host `home` (or `DEPLOY_HOST`). Run the `playtest` skill first, and deploy only when Gustavo asks. `npm run live` times a first visit; keep it under 7 s on a 30 Mbit line. Files the first screen needs are announced in `DATA` in `tools/page.py`: add new ones there.
+
 Browser tests need Chrome and a real GPU. Set `CHROME` if it is not found. They stop at the first page error. Run legs in parallel to save time, but run `perf`, `flight`, `ablate` and `hitch` alone.
 
 Always look at the screenshots you take. Most bugs here are visible and throw no error.

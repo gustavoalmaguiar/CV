@@ -31,9 +31,14 @@ SK=[('Languages','Java, Python, JavaScript, TypeScript, C++, C#, C'),('AI','Clau
 pname=lambda n,u:f'<a href="{u}">{E(n)}</a>' if u else f'<b>{E(n)}</b>'
 show=lambda u:u.replace('https://www.','').replace('https://','')
 CR=[('Hatchback, Punto, compact, van and two sedans','Daniel Zhabotinsky','cars'),("Pickup, “Lightbody Pickup ’85”",'Daniel Zhabotinsky','67beae18'),('Airbus A320','TonyWony','09d40879'),('Dash 8 Q400','TonyWony','140a2d76'),('Radio tower','Gunnar Correa','b179114c'),('Excavator','RhymOne','84cd8adb')]
-ld=json.dumps({"@context":"https://schema.org","@type":"ProfilePage","mainEntity":{"@type":"Person","name":"Gustavo Aguiar","email":MAIL,"sameAs":[LI,GH],"homeLocation":{"@type":"Place","name":"Lisbon, Portugal"},"jobTitle":ROLE,"worksFor":{"@type":"Organization","name":"much. Consulting"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Instituto Superior Técnico"},"knowsAbout":["AI agents","Claude Agent SDK","Odoo ERP","platform engineering","engineering management"],"description":"Raised in Porto Martins, Terceira, Azores. Builder of internal platforms and Shoovels."}},ensure_ascii=False)
+ld=json.dumps({"@context":"https://schema.org","@type":"ProfilePage","mainEntity":{"@type":"Person","name":"Gustavo Aguiar","url":"https://gustavoaaguiar.com","email":MAIL,"sameAs":[LI,GH],"homeLocation":{"@type":"Place","name":"Lisbon, Portugal"},"jobTitle":ROLE,"worksFor":{"@type":"Organization","name":"much. Consulting"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Instituto Superior Técnico"},"knowsAbout":["AI agents","Claude Agent SDK","Odoo ERP","platform engineering","engineering management"],"description":"Raised in Porto Martins, Terceira, Azores. Builder of internal platforms and Shoovels."}},ensure_ascii=False)
 stories=''.join(f'''<article id="s-{i}" data-place="{E(pl)}"{f' data-when="{E(y)}"' if y else ''}><h3>{E(h)}</h3><p>{E(b)}</p></article>''' for i,pl,y,h,b in ST)
 mapp=f'''<svg viewBox="-160 -108 322 214"><path d="{pth}" class="land"/><path d="{route}" class="way"/>'''+''.join(f'<a href="#{s[0]}" data-i="{n}" role="button" aria-label="Go to {E(s[1])}"><circle class="hit" cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="15"/><circle class="dot" cx="{p[0]:.1f}" cy="{p[1]:.1f}" r="5"/></a>' for n,(s,p) in enumerate(zip(ST,pts)))+'<path id="me" d="M8 0L-6 5.5L-3 0L-6 -5.5Z"/></svg>'
+# everything the first screen needs, announced up front so it downloads together instead of one file revealing the next
+T3='https://cdn.jsdelivr.net/npm/three@0.170.0/'
+MODS=[T3+'build/three.module.min.js']+[T3+'examples/jsm/'+m for m in('utils/BufferGeometryUtils.js','loaders/GLTFLoader.js','libs/meshopt_decoder.module.js','utils/SkeletonUtils.js')]+['world/'+m for m in sorted(os.listdir(O+'/world')) if m.endswith('.js') and m!='worker.js']
+DATA=['height.png','coast.png','cover.png','ground.jpg','tour.json','buildings.bin','truck.glb','far.json','stage_pmartins.json','people/clips.json','veg_d.webp','veg_n.webp','people/Male_Adult_02.glb','people/Female_Adult_07.glb','people/Male_Adult_14.glb','people/Dog_GermanShepard_01.glb']+['cars/'+c for c in sorted(os.listdir(O+'/assets/cars'))]
+PRE=''.join(f'<link rel="modulepreload" href="{m}"{" crossorigin" if m.startswith("http") else ""}>' for m in MODS)+'<link rel="preload" href="world/island.wasm" as="fetch" crossorigin>'+''.join(f'<link rel="preload" href="assets/{m}" as="fetch" crossorigin>' for m in DATA)
 page=f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -42,12 +47,14 @@ page=f'''<!DOCTYPE html>
 <meta name="claude:search" content="Gustavo Aguiar's CV as a small driving game on the real island of Terceira, in the Azores. You drive a red pickup with a dog in the back between nine places that tell his story, hop stone walls, honk at a bull, find side quests, or open the plain CV at any time. Real roads, terrain and buildings. Also: interactive resume, 3D portfolio, browser driving game.">
 <meta name="description" content="Gustavo Aguiar is an engineering manager in Products and Platforms at much. Consulting, leading development, R&amp;D and agentic engineering. Raised in Porto Martins, Terceira. This CV is a small driving game; the plain version is on the same page.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="canonical" href="https://gustavoaaguiar.com/"><meta property="og:type" content="profile"><meta property="og:url" content="https://gustavoaaguiar.com/"><meta property="og:title" content="Gustavo Aguiar, a lap of Terceira"><meta property="og:description" content="A CV you can drive: the real island of Terceira, a red pickup and a dog in the back."><meta property="og:image" content="https://gustavoaaguiar.com/share.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="text/markdown" href="cv.md" title="CV in Markdown"><link rel="alternate" type="application/json" href="resume.json" title="JSON Resume">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap">
 <script type="application/ld+json">{ld}</script>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{{"imports":{{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}}}</script>
+{PRE}
 </head>
 <body class="title">
 <canvas id="view" aria-label="A red pickup on Terceira. Arrow keys drive."></canvas>

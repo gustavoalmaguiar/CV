@@ -8,6 +8,8 @@ My CV is a small driving game on the real island of Terceira, in the Azores, whe
 
 The island is real: elevation, satellite ground, 187 km of road and 27,548 buildings, all from open data. So are the shop names, bus stops, power lines and crossings. The people, the parked cars and the washing lines are my own additions.
 
+**Play it: [gustavoaaguiar.com](https://gustavoaaguiar.com)**
+
 ## Run it
 
 ```sh
@@ -15,7 +17,7 @@ npm install
 npm run dev        # http://localhost:8000
 ```
 
-`site/` is the whole website, static and without a build step. Any static host works.
+`site/` is the whole website, static and without a build step. Any static host works. `npm run deploy` puts it on mine.
 
 ## Change it
 
