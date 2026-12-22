@@ -1,0 +1,4 @@
+// Prints the CV on the page to site/cv.pdf, one A4 sheet.
+import path from 'path';import fs from 'fs';import {serve,ROOT} from './test/lib.mjs';const{default:p}=await import('puppeteer-core');const CH=process.env.CHROME||['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].find(f=>fs.existsSync(f));
+const s=await serve(),b=await p.launch({executablePath:CH,headless:true}),g=await b.newPage();await g.setRequestInterception(true);g.on('request',r=>/app\.js/.test(r.url())?r.abort():r.continue());await g.goto(`http://127.0.0.1:${s.port}/`,{waitUntil:'networkidle0'});await g.evaluate(()=>document.fonts.ready);
+const f=path.join(ROOT,'cv.pdf');await g.pdf({path:f,preferCSSPageSize:true,printBackground:true,tagged:true});const n=(fs.readFileSync(f,'latin1').match(/\/Type\s*\/Page[^s]/g)||[]).length;console.log(n===1?'ok: cv.pdf, 1 page':'FAIL cv.pdf has '+n+' pages');await b.close();process.exit(n===1?0:1);

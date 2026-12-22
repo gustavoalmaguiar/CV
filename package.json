@@ -1,0 +1,25 @@
+{
+  "name": "cv",
+  "private": true,
+  "type": "module",
+  "description": "Gustavo Aguiar's CV: a small driving game on the real island of Terceira",
+  "scripts": {
+    "dev": "node tools/test/serve.mjs",
+    "check": "node tools/test/check.mjs",
+    "play": "node tools/test/play.mjs",
+    "perf": "node tools/test/perf.mjs",
+    "shots": "node tools/test/shots.mjs",
+    "quests": "node tools/test/quests.mjs",
+    "touch": "node tools/test/touch.mjs",
+    "ablate": "node tools/test/ablate.mjs",
+    "hitch": "node tools/test/hitch.mjs",
+    "pdf": "node tools/pdf.mjs",
+    "crash": "node tools/test/crash.mjs",
+    "gait": "node tools/test/gait.mjs",
+    "wheels": "node tools/test/wheels.mjs",
+    "flight": "node tools/test/flight.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

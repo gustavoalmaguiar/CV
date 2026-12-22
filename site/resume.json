@@ -1,0 +1,155 @@
+{
+ "$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json",
+ "basics": {
+  "name": "Gustavo Aguiar",
+  "label": "Engineering Manager, Products and Platforms",
+  "email": "me@gustavoaaguiar.com",
+  "summary": "Engineering manager from the Azores, living in Lisbon. I lead development, R&D and agentic engineering in Products and Platforms at much. Consulting, where I built the internal AI platform the whole company works with every day. I like building practical software, travelling and side quests.",
+  "location": {
+   "city": "Lisbon",
+   "countryCode": "PT"
+  },
+  "profiles": [
+   {
+    "network": "LinkedIn",
+    "url": "https://www.linkedin.com/in/gustavoaaguiar"
+   },
+   {
+    "network": "GitHub",
+    "url": "https://github.com/gustavoalmaguiar"
+   }
+  ]
+ },
+ "work": [
+  {
+   "name": "much. Consulting",
+   "position": "Engineering Manager, Products and Platforms",
+   "location": "Lisbon, Portugal",
+   "startDate": "2026-05",
+   "highlights": [
+    "Built the internal AI platform alone: a web app on the Claude Agent SDK that connects all internal tools and every internal and customer instance. Used daily by the entire company.",
+    "Building Shoovels, an Odoo hosting platform growing into a self-service, AI-first ERP implementation platform (work in progress).",
+    "Leading development, R&D and agentic engineering for the department."
+   ]
+  },
+  {
+   "name": "much. Consulting",
+   "position": "Engineering Manager",
+   "location": "Lisbon, Portugal",
+   "startDate": "2025-07",
+   "endDate": "2026-05",
+   "highlights": [
+    "Managed engineering on the delivery side, on billable client projects."
+   ]
+  },
+  {
+   "name": "much. Consulting",
+   "position": "Senior Software Engineer",
+   "location": "Lisbon, Portugal",
+   "startDate": "2025-03",
+   "endDate": "2025-07",
+   "highlights": [
+    "Initiated AI-based workflows and internal workshops, boosting engineering productivity.",
+    "Refined engineering workflows, improving team efficiency and code quality standards.",
+    "Led complex Odoo ERP projects for key clients and mentored junior engineers."
+   ]
+  },
+  {
+   "name": "much. Consulting",
+   "position": "Software Engineer",
+   "location": "Lisbon, Portugal",
+   "startDate": "2023",
+   "endDate": "2025-03",
+   "highlights": [
+    "Developed, customized and delivered Odoo solutions, achieving top-tier deliverability rates."
+   ]
+  },
+  {
+   "name": "Manta, an IBM Company",
+   "position": "Junior Software Engineer",
+   "location": "Lisbon, Portugal",
+   "startDate": "2022",
+   "endDate": "2023",
+   "highlights": [
+    "Developed complex SQL parsers (ANTLR) and entity resolution algorithms for the core data lineage system.",
+    "Integrated advanced analytics features for predictive data movement insights."
+   ]
+  }
+ ],
+ "education": [
+  {
+   "institution": "Instituto Superior Técnico",
+   "area": "Computer Science",
+   "studyType": "B.Eng.",
+   "startDate": "2019",
+   "endDate": "2022",
+   "score": "17/20"
+  }
+ ],
+ "projects": [
+  {
+   "name": "A lap of Terceira",
+   "url": "https://github.com/gustavoalmaguiar/CV",
+   "description": "This CV as a driving game on the real island (three.js, WebAssembly, open map and satellite data)."
+  }
+ ],
+ "skills": [
+  {
+   "name": "Languages",
+   "keywords": [
+    "Java",
+    "Python",
+    "JavaScript",
+    "TypeScript",
+    "C++",
+    "C#",
+    "C"
+   ]
+  },
+  {
+   "name": "AI",
+   "keywords": [
+    "Claude Agent SDK",
+    "internal agent platforms and tooling"
+   ]
+  },
+  {
+   "name": "Web",
+   "keywords": [
+    "React",
+    "Next.js",
+    "Vue.js",
+    "Spring Boot",
+    "REST APIs",
+    "HTML",
+    "CSS"
+   ]
+  },
+  {
+   "name": "Frameworks and databases",
+   "keywords": [
+    "Odoo",
+    "ANTLR",
+    "SQL",
+    "PostgreSQL",
+    "H2",
+    "BigQuery",
+    "Redshift",
+    "Snowflake"
+   ]
+  },
+  {
+   "name": "Tools and DevOps",
+   "keywords": [
+    "Git",
+    "Docker",
+    "Kubernetes",
+    "Openshift",
+    "AWS",
+    "Maven",
+    "Cypress",
+    "JMeter"
+   ]
+  }
+ ]
+}

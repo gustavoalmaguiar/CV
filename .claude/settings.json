@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": ["Bash(npm run check:*)", "Bash(npm run dev:*)", "Bash(npm run play:*)", "Bash(npm run quests:*)", "Bash(npm run touch:*)", "Bash(npm run crash:*)", "Bash(npm run gait:*)", "Bash(npm run wheels:*)", "Bash(npm run flight:*)", "Bash(npm run pdf)", "Bash(npm run shots:*)", "Bash(npm run perf:*)", "Bash(npm run ablate:*)", "Bash(npm run hitch:*)", "Bash(python3 tools/page.py)"]
+  },
+  "hooks": {
+    "PostToolUse": [
+      { "matcher": "Edit|Write|MultiEdit", "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check.sh" }] }
+    ]
+  }
+}

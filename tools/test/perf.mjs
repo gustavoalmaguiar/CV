@@ -1,0 +1,6 @@
+// True cost of a frame in milliseconds: frames are drawn back to back, with no screen refresh cap.
+// usage: perf.mjs [zones...]   env: TIER=1|2, W, H, DPR
+import {open,jump} from './lib.mjs';const Z=process.argv.slice(2).map(Number),{g,wait,done}=await open({w:+process.env.W||1512,h:+process.env.H||860,dpr:+process.env.DPR||2,debug:false});
+for(const z of Z.length?Z:[0,1,3,5,8]){await jump(g,z);await g.evaluate(t=>{__game.lock=1;if(t)__game.dbg.setTier(t);__game.dbg.keys.u=1},+process.env.TIER||0);await wait(1800);
+ // throughput: many frames queued, one wait at the end, so the GPU stays at full clock
+ const r=await g.evaluate(()=>{const d=__game.dbg,gl=d.R.getContext(),px=new Uint8Array(4),sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);let v=performance.now(),cpu=0;const run=n=>{sync();const s=performance.now();for(let i=0;i<n;i++){v+=16.7;const c=performance.now();d.tick(v);cpu+=performance.now()-c;if(i%8===7)sync();}sync();return(performance.now()-s)/n};run(24);cpu=0;const ms=run(96);const i=__game.info();return{ms:+ms.toFixed(2),fps:Math.round(1000/ms),cpu:+(cpu/96).toFixed(2),calls:i.calls,tris:i.tris,dpr:i.dpr,tier:i.tier}});await g.evaluate(()=>{__game.dbg.keys.u=0});console.log('zone',z,JSON.stringify(r));}await done();

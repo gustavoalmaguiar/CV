@@ -1,0 +1,6 @@
+// Fast static checks: syntax, JSON, and that every file the page asks for exists.
+import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';import {ROOT} from './lib.mjs';let bad=0;const fail=m=>{bad++;console.log('FAIL',m)};const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);const F=walk(ROOT);
+for(const f of F){if(f.endsWith('.js'))try{execFileSync(process.execPath,['--check',f],{stdio:'pipe'})}catch(e){fail(f+' '+e.stderr.toString().split('\n').slice(0,4).join(' '))}if(f.endsWith('.json'))try{JSON.parse(fs.readFileSync(f))}catch(e){fail(f+' '+e.message)}}
+const js=F.filter(f=>f.endsWith('.js')).map(f=>fs.readFileSync(f,'utf8')).join('\n');for(const m of js.matchAll(/(?:get|tex|model|pixels)\('([\w./-]+\.\w+)'/g))if(!fs.existsSync(path.join(ROOT,'assets',m[1])))fail('missing asset '+m[1]);
+const page=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),line=(page.match(/<p class="line">(.*?)<\/p>/s)||[])[1]||'';if((line.match(/<a /g)||[]).length!==3)fail('contact line should hold email, LinkedIn and GitHub; the last card copies it');
+const mb=F.reduce((a,f)=>a+fs.statSync(f).size,0)/1e6;console.log(bad?`${bad} problems`:`ok: ${F.length} files, ${mb.toFixed(1)} MB`);process.exit(bad?1:0);
