@@ -77,7 +77,7 @@ page=f'''<!DOCTYPE html>
 <script type="importmap">{{"imports":{{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}}}</script>
 {PRE}
 </head>
-<body class="title">
+<body class="title"><!--email_off-->
 <canvas id="view" tabindex="-1" aria-label="A red pickup on Terceira. Arrow keys drive."></canvas>
 <header id="hero"><h1>Gustavo Aguiar</h1><p>Engineering manager, building AI platforms in Lisbon. I grew up on this island. Take the truck and have a look around.</p>
 <button id="drive" aria-describedby="wait"><span class="lbl">Drive</span><span class="spin" aria-hidden="true"></span></button><button class="plain" data-cv>Just the CV</button><span id="wait" class="sr" role="status">Loading the island</span>
@@ -111,7 +111,7 @@ page=f'''<!DOCTYPE html>
 <footer><p>The island is real: actual roads, actual hills and 27,548 actual buildings. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Ground from modified Copernicus Sentinel data 2025 and 2026. Land cover © ESA WorldCover 2021. Elevation from <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>. People and animals from <a href="https://github.com/microsoft/Microsoft-Rocketbox">Microsoft Rocketbox</a>. Materials and plants from <a href="https://polyhaven.com">Poly Haven</a>. Models under CC BY 4.0: {'; '.join(f'<a href="{U.get(k,"https://sketchfab.com/DanielZhabotinsky")}">{E(a)}</a> by {E(b)}' for a,b,k in CR)}, all adapted. Music by <a href="https://www.youtube.com/channel/UC_LRf3JGHIJryYTxsnPeszw">Vtype</a>, used with permission. Aircraft livery is a fan drawing, not affiliated with Azores Airlines. Shop names from OpenStreetMap and <a href="https://overturemaps.org">Overture Maps</a>. This CV for machines: <a href="cv.md">Markdown</a>, <a href="resume.json">JSON Resume</a>, <a href="llms.txt">llms.txt</a>.</p></footer>
 </main>
 <script type="module" src="app.js" onerror="document.body.classList.add('nogl')"></script>
-</body>
+<!--/email_off--></body>
 </html>
 '''
 open(O+'/index.html','w').write(page)

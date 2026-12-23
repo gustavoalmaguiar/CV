@@ -22,6 +22,7 @@ Gustavo Aguiar's CV as a driving game on the real island of Terceira. Static sit
 - **The CV itself is traditional:** About, Experience, Education, Projects, Skills, on one printed page. The story belongs to the drive, not to the CV.
 - **Tone of the story:** first person, warm, short, dry. AI is mentioned where it is a fact about his work. Jokes about it are rare: the number plate and the cave painting are enough.
 - **Keep the credits** in the footer and in `CREDITS.md`. Several licences require them.
+- **Keep `<!--email_off-->` in the page.** Without it Cloudflare scrambles the email address, and crawlers and language models cannot read it.
 - All text must be in the HTML, so it reads without WebGL and for crawlers and language models.
 
 ## Map
