@@ -16,10 +16,25 @@
     "pdf": "node tools/pdf.mjs",
     "crash": "node tools/test/crash.mjs",
     "gait": "node tools/test/gait.mjs",
+    "walls": "node tools/test/wallhunt.mjs",
+    "drift": "node tools/test/drift.mjs",
     "wheels": "node tools/test/wheels.mjs",
     "flight": "node tools/test/flight.mjs",
     "deploy": "sh tools/deploy.sh",
-    "live": "node tools/test/live.mjs"
+    "live": "node tools/test/live.mjs",
+    "pace": "node tools/test/pace.mjs",
+    "runway": "node tools/test/runway.mjs",
+    "score": "node tools/test/score.mjs",
+    "radio": "node tools/test/radio.mjs",
+    "lap": "node tools/test/lap.mjs",
+    "challenge": "node tools/test/challenge.mjs",
+    "challenge:drive": "node tools/test/challenge-drive.mjs",
+    "challenge:road": "node tools/test/challenge-road.mjs",
+    "people": "node tools/test/people.mjs",
+    "ui": "node tools/test/ui.mjs",
+    "random": "node tools/test/random.mjs",
+    "memory": "node tools/test/memory.mjs",
+    "phone": "node tools/test/phone.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "^24.0.0"

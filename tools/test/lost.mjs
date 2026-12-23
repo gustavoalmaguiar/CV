@@ -1,0 +1,5 @@
+// The browser takes the graphics away, as phones do. Once: the page starts over. Again soon after: the plain CV.
+import {open} from './lib.mjs';const{g,shot,wait,done}=await open({w:1000,h:700,limit:60});let bad=0;const ok=(c,m)=>{bad+=!c;console.log(c?'PASS':'FAIL',m);};await wait(400);await g.keyboard.down('ArrowUp');await wait(1500);await g.keyboard.up('ArrowUp');await g.evaluate(()=>{window.mark=1;});
+const lose=()=>g.evaluate(()=>{const gl=__game.dbg.R.getContext();gl.getExtension('WEBGL_lose_context').loseContext();});
+await lose();await wait(1500);ok(await g.waitForFunction('window.__game&&!window.mark',{timeout:20000}).then(()=>true,()=>false),'lost once: the page starts over and the game is back');await wait(600);
+await lose();await wait(1200);const s=await g.evaluate(()=>({cls:document.body.className,cv:getComputedStyle(document.querySelector('#cv')).visibility,canvas:!!document.querySelector('#view')}));ok(s.cv==='visible'&&!s.canvas,'lost again: the plain CV '+JSON.stringify(s));await shot('lost_cv');await done();

@@ -30,7 +30,7 @@ Engineering manager from the Azores, living in Lisbon. I lead development, R&D a
 
 **Software Engineer** (2023 – Mar 2025)
 
-- Developed, customized and delivered Odoo solutions, achieving top-tier deliverability rates.
+- Developed, customized and delivered Odoo solutions, achieving top billable rates.
 
 
 ### Manta, an IBM Company (Lisbon, Portugal), 2022 – 2023

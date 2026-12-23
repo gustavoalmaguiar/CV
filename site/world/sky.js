@@ -1,5 +1,5 @@
 // Sky dome, sun and moon, ocean, and the time-of-day keyframes.
-import * as THREE from 'three';import {G,ATMOS,NOISE,HEIGHT,clamp,mix,ss} from './core.js';
+import * as THREE from 'three';import {G,ATMOS,NOISE,HEIGHT,LEAN,clamp,mix,ss} from './core.js';
 export function makeSky(scene,renderer){
   const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:G,vertexShader:'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*1000.,1.);gl_Position=p.xyww;}',fragmentShader:ATMOS+NOISE+`varying vec3 d;
     void main(){vec3 v=normalize(d),c=skyCol(v);float s=dot(v,uSun);
@@ -10,11 +10,17 @@ export function makeSky(scene,renderer){
       gl_FragColor=vec4(max(c,0.),1.);}`});
   const sky=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),m);sky.frustumCulled=false;sky.renderOrder=-10;scene.add(sky);
   // image-based light from the same sky
-  const pm=new THREE.PMREMGenerator(renderer),es=new THREE.Scene();const em=new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:G,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:ATMOS+'varying vec3 d;void main(){vec3 v=normalize(d);vec3 c=skyCol(v);c=v.y<0.?mix(uHor*.35,uGnd,smoothstep(0.,-.25,v.y)):c;gl_FragColor=vec4(min(c,vec3(6.)),1.);}'});es.add(new THREE.Mesh(new THREE.SphereGeometry(5,32,24),em));let keep;const maps=[];
+  const pm=new THREE.PMREMGenerator(renderer),es=new THREE.Scene();
+  // the sky is smooth, so a phone makes its light maps at a quarter of the width, a small fraction of the memory (three 0.170 has no setting)
+  if(LEAN){const size=pm._setSize;pm._setSize=function(){size.call(this,64);};}const em=new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:G,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:ATMOS+'varying vec3 d;void main(){vec3 v=normalize(d);vec3 c=skyCol(v);c=v.y<0.?mix(uHor*.35,uGnd,smoothstep(0.,-.25,v.y)):c;gl_FragColor=vec4(min(c,vec3(6.)),1.);}'});es.add(new THREE.Mesh(new THREE.SphereGeometry(5,32,24),em));let keep;const maps=[];
   // One light map per place, all made while loading. In flight we only blend two of them into the texture the scene already has:
   // building one on the spot, or handing the scene a new one, stalls for a tenth of a second.
   const bs=new THREE.Scene(),bc=new THREE.Camera(),bm=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{a:{value:null},b:{value:null},f:{value:0}},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D a,b;uniform float f;void main(){ivec2 p=ivec2(gl_FragCoord.xy);gl_FragColor=mix(texelFetch(a,p,0),texelFetch(b,p,0),f);}'});const bq=new THREE.Mesh(new THREE.PlaneGeometry(2,2),bm);bq.frustumCulled=false;bs.add(bq);
-  return{make(i){const o=pm.fromScene(es,0,.1,20);maps[i]=o;if(!keep){keep=new THREE.WebGLRenderTarget(o.width,o.height,{type:o.texture.type,format:o.texture.format,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false,depthBuffer:false,colorSpace:o.texture.colorSpace});keep.texture.mapping=THREE.CubeUVReflectionMapping;scene.environment=keep.texture;}},
+  return{make(i){const o=pm.fromScene(es,0,.1,20),like=()=>new THREE.WebGLRenderTarget(o.width,o.height,{type:o.texture.type,format:o.texture.format,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false,depthBuffer:false,colorSpace:o.texture.colorSpace});
+      if(!keep){keep=like();keep.texture.mapping=THREE.CubeUVReflectionMapping;scene.environment=keep.texture;}
+      // three gives each map a depth buffer it never uses again: copy the picture out and drop both
+      const was=renderer.getRenderTarget();maps[i]=like();bm.uniforms.a.value=bm.uniforms.b.value=o.texture;bm.uniforms.f.value=0;renderer.setRenderTarget(maps[i]);renderer.render(bs,bc);renderer.setRenderTarget(was);o.dispose();},
+    done(){pm.dispose();},
     env(p){const i=Math.min(maps.length-1,Math.floor(p)),j=Math.min(maps.length-1,i+1),was=renderer.getRenderTarget();bm.uniforms.a.value=maps[i].texture;bm.uniforms.b.value=maps[j].texture;bm.uniforms.f.value=p-i;renderer.setRenderTarget(keep);renderer.render(bs,bc);renderer.setRenderTarget(was);}};
 }
 export function makeOcean(scene){

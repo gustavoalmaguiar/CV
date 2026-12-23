@@ -31,7 +31,10 @@ export async function makeTerrain(scene,N=192){
       vec2 ru=abs(nW.x)>abs(nW.z)?vW.zy:vW.xy;ru=mix(p,ru,step(.3,slope));vec3 rk=texture2D(rd,ru*.11).rgb*2.2*texture2D(rd,ru*.031+.3).rgb*9.;rk*=vec3(1.05,.98,.92);
       float px=fwidth(p.x)+fwidth(p.y);road=ed*(1.-smoothstep(-.5*px-.03,.5*px+.03,min(rs.x,rs.y)));cliff=clamp(cliff,0.,1.)*(1.-road);col=mix(col,rk+.012,cliff);
       if(vW.y<.9){float w=smoothstep(.9,.1,vW.y);col*=1.-.55*w;}
-      float bu=smoothstep(.58,.92,g.w+(n2-.5)*.55+(n1-.5)*.35)*mid*(1.-clamp(cliff,0.,1.));vec3 pav=mix(vec3(.13,.127,.12),vec3(.23,.215,.19),n2*.7+n3*.3)*(.6+.7*dot(t1,vec3(.6)));col=mix(col,pav,bu*.82);rgh=mix(.97,.72,cliff);
+      float bu=smoothstep(.58,.92,g.w+(n2-.5)*.55+(n1-.5)*.35)*mid*(1.-clamp(cliff,0.,1.));vec3 pav=mix(vec3(.13,.127,.12),vec3(.23,.215,.19),n2*.7+n3*.3)*(.6+.7*dot(t1,vec3(.6)));
+      // between the houses it is not all one sheet of bare ground: garden patches, beaten earth, weeds
+      float yard=vn(p*.085+9.)*.65+vn(p*.31+3.)*.35;pav=mix(pav,vec3(.115,.085,.052)*(.75+.5*n3),smoothstep(.40,.52,yard));pav=mix(pav,mix(vec3(.040,.078,.016),vec3(.085,.125,.030),n3)*(.55+.9*t1.g),smoothstep(.52,.60,yard+(n3-.5)*.18));
+      col=mix(col,pav,bu*.82);rgh=mix(.97,.72,cliff);
       if(ed>0.){float aa=px*.6+.02,town=smoothstep(.34,.6,g.w);float as=1.-smoothstep(-aa,aa,rs.x),pv=1.-smoothstep(-aa,aa,rs.y),tk=1.-smoothstep(-.5,.35,rs.z+(n3-.5)*.7);
         col=mix(col,mix(vec3(.17,.12,.075),vec3(.25,.20,.135),n3)*(.7+.5*n2),tk*(1.-as)*.85);
         // pavement and kerb where the island is built up

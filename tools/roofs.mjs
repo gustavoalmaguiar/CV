@@ -1,5 +1,5 @@
-// Straight-skeleton roofs (CGAL compiled to WebAssembly) for every building. node roofs.mjs bld.json out.bin
-import fs from 'fs';import {createRequire} from 'module';globalThis.self=globalThis;globalThis.window=globalThis;globalThis.document={currentScript:{src:'file:///x.js'}};
+// Straight-skeleton roofs (CGAL compiled to WebAssembly) for every building. node roofs.mjs bld.json site/assets
+import fs from 'fs';import {createRequire} from 'module';import {packBuildings} from './pack_buildings.mjs';globalThis.self=globalThis;globalThis.window=globalThis;globalThis.document={currentScript:{src:'file:///x.js'}};
 const rq=createRequire(process.cwd()+'/x.js');const {SkeletonBuilder}=rq('straight-skeleton');const THREE=rq('three');
 const B=JSON.parse(fs.readFileSync(process.argv[2]));await SkeletonBuilder.init();let seed=11;const R=()=>(seed=seed*16807%2147483647)/2147483647;
 const area=p=>p.reduce((a,q,i)=>{const n=p[(i+1)%p.length];return a+q[0]*n[1]-n[0]*q[1]},0)/2;
@@ -16,4 +16,4 @@ for(const b of B){let p=b.p;if(area(p)<0)p=p.slice().reverse();if(p.length>60)co
  if(V.length>250||T.length>250)continue;T=[...G,...T];tris+=T.length+p.length*2;
  const buf=Buffer.alloc(10+p.length*4+V.length*6+T.length*3);let k=0;buf.writeInt16LE(cx,k);k+=2;buf.writeInt16LE(cz,k);k+=2;for(const v of[b.k,Math.min(255,Math.round(b.h*10)),p.length,V.length,T.length,G.length])buf[k++]=v;
  for(const q of p){buf.writeInt16LE(Math.round(q[0]*100),k);buf.writeInt16LE(Math.round(q[1]*100),k+2);k+=4;}for(const q of V){buf.writeInt16LE(Math.round(q[0]*100),k);buf.writeInt16LE(Math.round(q[1]*100),k+2);buf.writeUInt16LE(Math.round(q[2]*100),k+4);k+=6;}for(const t of T)for(const i of t)buf[k++]=i;out.push(buf);}
-const all=Buffer.concat(out);fs.writeFileSync(process.argv[3],all);console.log('roofs',ok,'flat',flat,'gabled',gab,'bytes',all.length,'tris',tris);process.exit(0);
+const all=Buffer.concat(out);packBuildings(all,process.argv[3]);console.log('roofs',ok,'flat',flat,'gabled',gab,'bytes',all.length,'tris',tris);process.exit(0);

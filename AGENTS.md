@@ -9,6 +9,11 @@ Gustavo Aguiar's CV as a driving game on the real island of Terceira. Static sit
 - **Loading must not be felt.** The next place is built while you drive, in slivers after each frame: call `breathe()` in any loop that runs longer than a millisecond or two, and leave heavy maths to `worker.js`. Never create a light map, resize a render target or hand the scene a new environment texture in flight. `npm run flight` shows the gaps between frames.
 - **People walk, they never slide.** Move a person only through their heading and speed, so the gait always matches the ground. `npm run gait` checks it.
 - **Shadows must touch their owners.** The light's bias is a share of its range, so keep the range short. `npm run wheels` checks the truck against the ground.
+- **The truck never stops for a story, and every story can be read.** It opens on landing and stays for the drive. `npm run lap` times each one against 200 words a minute.
+- **Medals are silver and gold only.** Anything less is a quiet tick. Hitting people never pays.
+- **The songs are Vtype's**, used with permission. They live in `site/assets/radio`, scrambled, and never go into git. The game has to run without them. `tools/radio.py` prepares them, and `deploy` refuses to run when they are missing.
+- **We tested Rapier and kept our own physics**: more crashes, five times the work per frame, 0.6 MB more. Do not add it again without new numbers.
+- **Phones run out of memory first.** After upload the CPU copy goes: `shed(texture)`, `freeze(mesh)`. Leaving a place unloads it, so anything cached at module level and shared between places must be wrapped in `keep()`, or the next place finds it gone. `npm run memory` checks a phone-sized page, lap after lap. Add `?debug` to the address to see it on a real one.
 - **One key must be enough.** Holding `↑` has to carry a visitor from story to story with no steering. `npm run play` checks it.
 - **Solid means solid.** Everything placed in the world registers itself with `solid()` and asks `map.free()` first, so nothing stands in a wall and nothing can be driven through. `npm run crash` checks it at full throttle.
 - **Use the map before making things up.** Shops, poles, bus stops, crossings, benches and trees come from the data in `stage_*.json`. Street lamps, parked cars, washing lines and people are plausible fill, not data. Do not present them as mapped.
@@ -25,8 +30,12 @@ Gustavo Aguiar's CV as a driving game on the real island of Terceira. Static sit
 |---|---|
 | `site/app.js` | Title, cards, map, quest list, CV overlay |
 | `site/world/main.js` | Game loop: modes, camera, flights, goals, quests, input, quality steps |
-| `site/world/drive.js` | Truck physics, collisions and the road assist |
-| `site/world/life.js` | People, traffic, contact shadows. People are baked to textures and drawn as instances |
+| `site/world/drive.js` `juice.js` | Truck physics, drift, boost, road assist, collisions; smoke, skid marks, body springs |
+| `site/world/life.js` `poses.js` `loose.js` | People and traffic, their falls and reactions; crates and chairs that fly |
+| `site/world/challenge.js` `challenges.js` `ch_*.js` | The two lights of a place and the nine challenges, one file each. The interface is explained at the top of `challenge.js` |
+| `site/world/score.js` | Points, combo, blooms, near misses, medals, saved progress |
+| `site/world/radio.js` `radio-worker.js` `audio.js` | The truck radio, and every synthesised sound |
+| `site/world/bus.js` | How the parts talk: all events are listed there |
 | `site/world/street.js` | Shop fronts, lamps, poles, parked cars, bunting, road paint, and the map of where buildings are |
 | `site/world/stage.js` | Builds the square kilometre around a stop. `STOPS` and `run()` are at the top |
 | `site/world/core.js` | Shared uniforms, atmosphere, heights, worker, loading |
@@ -40,10 +49,22 @@ Frame: metres, x east, y up, z south, origin 38.72 N 27.21 W. Stops are indexed 
 
 ```sh
 npm run check             # syntax, JSON, missing assets. A second. Run after every edit
-npm run play -- 0 2       # a bot holds the up arrow from stop 0 to stop 2
+npm run play -- 0 1       # a bot holds the up arrow from stop 0 to stop 1. Run legs side by side
 npm run quests -- bull    # triggers side quests and checks they register
 npm run crash -- 1 3      # full throttle at houses, cars and people: nothing may be driven through
-npm run touch             # phone controls
+npm run lap               # the whole lap on one key, about 4.5 minutes: slow frames, memory, reading time. Run it alone
+npm run walls             # clumsy drivers against every wall. The up arrow alone must hit nothing
+npm run challenge -- angra perfect        # angra, algar, porto
+npm run challenge:drive -- pmartins good  # pmartins, barbara, brasil
+npm run challenge:road -- cume good up    # smateus, cume, lajes
+npm run random -- 201     # a player who presses anything, from a seed
+npm run memory            # a phone-sized page, lap after lap: memory must not grow
+node tools/test/hop.mjs   # all 72 jumps from place to place by map. W=390 for a phone
+npm run people            # nobody sinks, floats or is launched twice
+npm run score -- points   # points, stop, finale
+npm run radio -- play     # the radio. Alone: a busy computer freezes the audio clock
+npm run ui                # map, CV, Back, Escape, Space
+npm run touch -- drive    # phone controls: drive, drift
 npm run gait -- 1         # nobody slides, and legs really move
 npm run wheels            # all four wheels on the ground
 npm run flight -- 0       # gaps between frames in a flight there and back
@@ -54,8 +75,8 @@ npm run ablate -- 0       # what each part of the frame costs
 npm run hitch -- 1        # CPU profile of the flight from stop 1 to 2
 ```
 
-Live at https://gustavoaaguiar.com. `npm run deploy` checks and copies `site/` to the ssh host `home` (or `DEPLOY_HOST`). Run the `playtest` skill first, and deploy only when Gustavo asks. `npm run live` times a first visit; keep it under 7 s on a 30 Mbit line. Files the first screen needs are announced in `DATA` in `tools/page.py`: add new ones there.
+Live at https://gustavoaaguiar.com. `npm run deploy` checks and copies `site/` to the ssh host `home` (or `DEPLOY_HOST`). Run the `playtest` skill first, and deploy only when Gustavo asks. Scripts are kept by browsers for hours, so `tools/pack.mjs` stamps a version on every script address in the uploaded copy: import code only as `'./file.js'`. `sh tools/try.sh` puts a private copy at a secret address, to play on a phone first; the next deploy removes it. `npm run live` times a first visit; keep it under 7 s on a 30 Mbit line. Island data the first screen waits for is announced in `DATA` in `tools/page.py`; everything else is asked for by the code, after it. `docs/GAME.md` is the design of the game.
 
-Browser tests need Chrome and a real GPU. Set `CHROME` if it is not found. They stop at the first page error. Run legs in parallel to save time, but run `perf`, `flight`, `ablate` and `hitch` alone.
+Tests use Google's separate test browser when it is installed (`npx @puppeteer/browsers install chrome@stable --path ~/.cache/chrome-for-testing`). Without it, on a Mac, they refuse to start unless your own Chrome is open, because an invisible one would keep it from opening. Browser tests need Chrome and a real GPU. Set `CHROME` if it is not found. They stop at the first page error. Run legs in parallel to save time, but run `perf`, `flight`, `ablate` and `hitch` alone.
 
 Always look at the screenshots you take. Most bugs here are visible and throw no error.

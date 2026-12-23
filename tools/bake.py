@@ -1,6 +1,6 @@
 """Bake Terceira from open data into web assets. Usage: bake.py <data dir> <out dir>
 Frame: metres, x east, z south, origin 38.72N 27.21W (azimuthal equidistant)."""
-import json,sys,glob,math,heapq,os,numpy as np
+import json,sys,glob,math,heapq,os,gzip,numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from shapely.geometry import Polygon,LineString,Point,box
@@ -26,7 +26,8 @@ def rast(sh,w,h): return rasterize([(s,v) for s,v in sh],out_shape=(h,w),transfo
 W2,H2=8192,6144;land=rast([(p,1) for p in polys],W2,H2)>0
 sd=(nd.distance_transform_edt(land)-nd.distance_transform_edt(~land))*(2*EX/W2)
 sdf=nd.zoom(nd.uniform_filter(sd,2),.5,order=1);np.save(D+'/sdf.npy',sdf.astype('f4'))
-e=np.sign(sdf)*np.sqrt(np.clip(np.abs(sdf),0,400)/400)*127+128;Image.fromarray(np.clip(e,0,255).astype('u1')).save(O+'/coast.png',optimize=True)
+e=np.sign(sdf)*np.sqrt(np.clip(np.abs(sdf),0,400)/400)*127+128;def lossless(a,f): Image.fromarray(a).save(f,'WEBP',lossless=True,quality=100,method=6,exact=True)
+lossless(np.clip(e,0,255).astype('u1'),O+'/coast.webp')
 # --- height, 2048x1536 at 18 m
 fs=glob.glob(D+'/dem/13_*.png');X=sorted({int(f.split('_')[-2]) for f in fs});Y=sorted({int(f.split('_')[-1][:-4]) for f in fs})
 M=np.zeros((len(Y)*256,len(X)*256),'f4')
@@ -39,7 +40,9 @@ h=nd.map_coordinates(nd.gaussian_filter(M,.6),[v,u],order=3,mode='nearest').resh
 s2=nd.zoom(sdf,.5,order=1);inside=s2>14
 idx=nd.distance_transform_edt(~inside,return_distances=False,return_indices=True);h=np.where(inside,h,h[tuple(idx)]);h=np.where(inside,h,nd.gaussian_filter(h,1.2));h=np.clip(h,1.6,1100)
 print('height max',h.max());np.save(D+'/h.npy',h.astype('f4'))
-c=np.clip(h*50,0,65535).astype('u2');Image.fromarray(np.stack([c>>8,c&255,np.zeros_like(c)],-1).astype('u1')).save(O+'/height.png',optimize=True)
+# 2 cm steps, each kept as its difference from a plane through three neighbours (unpack.js undoes it)
+c=np.clip(h*50,0,65535).astype('u2');P=np.pad(c,((1,0),(1,0)));r=(c-P[1:,:-1]-P[:-1,1:]+P[:-1,:-1]).astype('i2');z=((r<<1)^(r>>15)).astype('u2')
+open(O+'/height.bin','wb').write(gzip.compress((z>>8).astype('u1').tobytes()+(z&255).astype('u1').tobytes(),9,mtime=0))
 # --- satellite composite: clear Nov 2025 pass, clouds patched from Nov 2026
 A=np.load(D+'/sat/S2B_26SMH_20251108_0_L2A.npy').transpose(1,2,0).astype('f4');Bq=np.load(D+'/sat/S2B_26SMH_20261113_0_L2A.npy').transpose(1,2,0).astype('f4')
 wh=lambda a:nd.uniform_filter(a.min(2),9)
@@ -47,10 +50,10 @@ cl=(wh(A)>95)&(wh(A)>wh(Bq)+30)&(sdf>60);cl=nd.binary_dilation(cl,iterations=14)
 m=nd.gaussian_filter(cl.astype('f4'),6)[...,None];g=A[(sdf>50)&~cl].mean(0)/Bq[(sdf>50)&~cl].mean(0);A=A*(1-m)+Bq*g*m;print('cloud px patched',int(cl.sum()))
 li=sdf>18;ix=nd.distance_transform_edt(~li,return_distances=False,return_indices=True);F=A[tuple(ix)];F=np.where(li[...,None],A,F);far=sdf<-150;F[far]=(44,58,36)
 F=255*np.clip((F/255-.012)*1.55,0,1)**.80
-Image.fromarray(F.astype('u1')).save(O+'/ground.jpg',quality=80,optimize=True,progressive=True)
-# --- masks: trees, built, bare
+Image.fromarray(F.astype('u1')).save(O+'/ground.webp',quality=79,method=6,use_sharp_yuv=True)
+# --- masks: trees, built. The third channel stays empty: nothing reads it
 wc=np.load(D+'/sat/wc.npy');dn=lambda b,s:nd.zoom(nd.gaussian_filter(b.astype('f4'),s),.5,order=1)
-Image.fromarray((np.stack([dn(wc==10,1.1),dn(wc==50,1.4),dn((wc==40)|(wc==60),1.2)],-1).clip(0,1)*255).astype('u1')).save(O+'/cover.png',optimize=True)
+t,b=dn(wc==10,1.1),dn(wc==50,1.4);lossless((np.stack([t,b,np.zeros_like(t)],-1).clip(0,1)*255).astype('u1'),O+'/cover.webp')
 H_=lambda x,z:float(nd.map_coordinates(h,[[ (z+EZ)/(2*EZ)*H-.5],[(x+EX)/(2*EX)*W-.5]],order=1)[0])
 # --- road graph and tour
 WID=dict(motorway=8,trunk=8,primary=7,secondary=6.6,tertiary=6.2,unclassified=5.2,residential=5.2,service=4.2,track=3.2,living_street=5,trunk_link=6,primary_link=6,secondary_link=6,pedestrian=5,footway=1.8,path=1.3,steps=2)

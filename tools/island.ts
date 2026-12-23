@@ -5,12 +5,13 @@
 export function alloc(n:i32):usize{return heap.alloc(n);}
 export function release(p:usize):void{heap.free(p);}
 let G:usize=0,gw:i32=0,gh:i32=0,C:usize=0,cw:i32=0,ch:i32=0;const EX:f32=18432,EZ:f32=13824;
-export function setMaps(h:usize,w:i32,hh:i32,c:usize,w2:i32,h2:i32):void{G=h;gw=w;gh=hh;C=c;cw=w2;ch=h2;}
-@inline function g(i:i32,j:i32):f32{return load<f32>(G+((<usize>(min(gh-1,max(0,j))*gw+min(gw-1,max(0,i))))<<2));}
+// heights are u16 in 2 cm steps and the coast is bytes, looked up in a table of metres: a third of the memory of floats
+let L:usize=0;export function setMaps(h:usize,w:i32,hh:i32,c:usize,w2:i32,h2:i32,l:usize):void{G=h;gw=w;gh=hh;C=c;cw=w2;ch=h2;L=l;}
+@inline function g(i:i32,j:i32):f32{return <f32>load<u16>(G+((<usize>(min(gh-1,max(0,j))*gw+min(gw-1,max(0,i))))<<1))/50;}
 @inline function c1(a:f32,b:f32,c:f32,d:f32,t:f32):f32{return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));}
 function land(x:f32,z:f32):f32{const u=(x+EX)/(2*EX)*<f32>gw-.5,v=(z+EZ)/(2*EZ)*<f32>gh-.5,i=<i32>Math.floor(u),j=<i32>Math.floor(v),a=u-<f32>i,b=v-<f32>j;
   return c1(c1(g(i-1,j-1),g(i,j-1),g(i+1,j-1),g(i+2,j-1),a),c1(g(i-1,j),g(i,j),g(i+1,j),g(i+2,j),a),c1(g(i-1,j+1),g(i,j+1),g(i+1,j+1),g(i+2,j+1),a),c1(g(i-1,j+2),g(i,j+2),g(i+1,j+2),g(i+2,j+2),a),b);}
-@inline function cd(i:i32,j:i32):f32{return load<f32>(C+((<usize>(min(ch-1,max(0,j))*cw+min(cw-1,max(0,i))))<<2));}
+@inline function cd(i:i32,j:i32):f32{return load<f32>(L+((<usize>load<u8>(C+<usize>(min(ch-1,max(0,j))*cw+min(cw-1,max(0,i)))))<<2));}
 export function shore(x:f32,z:f32):f32{const u=(x+EX)/(2*EX)*<f32>cw-.5,v=(z+EZ)/(2*EZ)*<f32>ch-.5,i=<i32>Math.floor(u),j=<i32>Math.floor(v),a=u-<f32>i,b=v-<f32>j;return mx(mx(cd(i,j),cd(i+1,j),a),mx(cd(i,j+1),cd(i+1,j+1),a),b);}
 export function height(x:f32,z:f32):f32{const d=shore(x,z),h=land(x,z);return d>-3?mx(-2.2,max<f32>(h,1.5),ss(-3,9,d)):max<f32>(-14,-2.2+(d+3)*.12);}
 @inline function h2(x:i32,y:i32):f32{let n=x*374761393+y*668265263;n=(n^(n>>>13))*1274126177;return <f32>((n^(n>>>16))&0xffff)/65535;}

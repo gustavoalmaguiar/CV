@@ -1,0 +1,10 @@
+// The whole lap in one browser: title to finale on the up arrow alone. About three and a half minutes, so run it in the
+// background. Prints seconds per place, slow frames per place and memory. usage: lap.mjs
+import {open} from './lib.mjs';const{g,info,wait,done}=await open({w:1280,h:760,limit:330});const t0=Date.now();await wait(800);await g.keyboard.down('ArrowUp');// how long each story is really on the screen, against 200 words a minute
+await g.evaluate(()=>{window.__cards={};let was=performance.now();setInterval(()=>{const n=performance.now(),c=document.querySelector('#card'),h=c.querySelector('h2')?.textContent;if(c.classList.contains('on')&&h&&__game.info().mode!=='title'){const q=__cards[h]??={ms:0,words:c.textContent.split(/\s+/).length};q.ms+=n-was;}was=n;},100);});
+let z=-1,at=Date.now(),row=null,end=false;const rows=[];
+const heap=()=>g.evaluate(()=>Math.round((performance.memory?.usedJSHeapSize||0)/1e6)),long=()=>g.evaluate(()=>{const l=__game.dbg.long,r={n:l.n,worst:l.worst,log:l.log.slice(-6)};l.n=0;l.worst=0;l.log.length=0;return r;});
+while(Date.now()-t0<320000){await wait(250);const i=await info();if(i.zone!==z&&i.mode==='drive'||i.mode==='end'){if(row){Object.assign(row,{seconds:Math.round((Date.now()-at)/1000),slow:await long(),heapMB:await heap()});rows.push(row);console.log(JSON.stringify(row));}if(i.mode==='end'){end=true;break;}z=i.zone;at=Date.now();row={place:z};}}
+const s=await g.evaluate(()=>({total:__game.dbg.score.total,medals:__game.dbg.score.medals.join('')}));const C=await g.evaluate(()=>__cards),short=[];for(const[h,q]of Object.entries(C)){const need=q.words*.3,got=q.ms/1000;console.log(`  story ${got.toFixed(1)} s on screen, ${need.toFixed(1)} s to read: ${h}`);if(got<need)short.push(h);}
+if(Object.keys(C).length!==9||short.length){end=false;console.log('FAIL stories too short:',short.join(', ')||'missing');}
+console.log(end&&rows.length===9?'PASS':'FAIL','lap',Math.round((Date.now()-t0)/1000),'s',JSON.stringify(s));await done();

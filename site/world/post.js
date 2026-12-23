@@ -1,11 +1,13 @@
 // HDR pipeline: MSAA scene -> ambient occlusion + ray-marched clouds at half size -> bloom -> grade.
-import * as THREE from 'three';import {G,ATMOS,work} from './core.js';
+import * as THREE from 'three';import {G,ATMOS,LEAN,work} from './core.js';
 const VS='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 export async function makePost(R,quality){
   const n=quality>1?96:64,d=await work({op:'clouds',n});const t3=new THREE.Data3DTexture(d.o,n,n,n);t3.format=THREE.RGFormat;t3.type=THREE.UnsignedByteType;t3.minFilter=THREE.LinearFilter;t3.magFilter=THREE.LinearFilter;t3.wrapS=t3.wrapT=t3.wrapR=THREE.RepeatWrapping;t3.unpackAlignment=1;t3.needsUpdate=true;
   const H=THREE.HalfFloatType,rt=(w,h,o={})=>new THREE.WebGLRenderTarget(w,h,{type:H,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,...o});
+  // on a phone the targets that need no alpha take four bytes a pixel instead of eight
+  const rgb=(w,h,o={})=>rt(w,h,LEAN?{format:THREE.RGBFormat,type:THREE.FloatType,internalFormat:'R11F_G11F_B10F',...o}:o);
   // two full sets of targets, one for the ground and a smaller one for flying: switching is free, resizing is not
-  const sets=[0,1].map(()=>{const s=rt(4,4,{depthBuffer:true,samples:quality>0?4:0});s.depthTexture=new THREE.DepthTexture(4,4,THREE.UnsignedIntType);return{s,cl:rt(4,4),ao:rt(4,4),B:[0,1,2,3,4].map(()=>rt(4,4)),U:[0,1,2,3].map(()=>rt(4,4)),w:4,h:4};});let{s:sceneRT,cl,ao,B,U}=sets[0];const pano=rt(1408,704,{wrapS:THREE.RepeatWrapping});
+  const sets=[0,1].map(()=>{const s=rgb(4,4,{depthBuffer:true,samples:quality>0?4:0});s.depthTexture=new THREE.DepthTexture(4,4,THREE.UnsignedIntType);return{s,cl:rt(4,4),ao:rt(4,4),B:[0,1,2,3,4].map(()=>rgb(4,4)),U:[0,1,2,3].map(()=>rgb(4,4)),w:4,h:4};});let{s:sceneRT,cl,ao,B,U}=sets[0];const pano=rt(LEAN?768:1408,LEAN?384:704,{wrapS:THREE.RepeatWrapping});
   const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2)),sc=new THREE.Scene(),oc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);q.frustumCulled=false;sc.add(q);
   const M=(f,u)=>new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:f,uniforms:u,depthTest:false,depthWrite:false});
   const I={value:new THREE.Matrix4()},near={value:.1},far={value:1},res={value:new THREE.Vector2()},proj={value:new THREE.Vector2()};
@@ -42,6 +44,8 @@ export async function makePost(R,quality){
       float l=dot(c,vec3(.2126,.7152,.0722));c=pow(max(c*1.06,0.),vec3(1.27));c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.03);c=agxi(c);
       c*=1.-.24*pow(length((v-.5)*vec2(1.05,1.)),2.4)*2.;c+=(fract(sin(dot(gl_FragCoord.xy+fract(uT)*91.,vec2(12.9898,78.233)))*43758.5453)-.5)*.018;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`,{...G,tS:{value:sceneRT.texture},tC:{value:cl.texture},tA:{value:ao.texture},tB:{value:null},tP:{value:pano.texture},tZ:{value:sceneRT.depthTexture},inv:I,uC:cu.uC,pan:{value:1},pmin:{value:1e9},ao:{value:1},res:{value:new THREE.Vector2()},sun:{value:new THREE.Vector2()},exposure:{value:1},ray:{value:0},fade:{value:1}});
   const run=(m,t)=>{q.material=m;R.setRenderTarget(t);R.render(sc,oc)};const vp=new THREE.Matrix4(),v=new THREE.Vector3(),f=new THREE.Vector3();
+  // ask for every pass's shader now: the driver links them while the island is still downloading
+  for(const[m,t]of[[cloudM,cl],[panoM,pano],[aoM,ao],[down,B[0]],[up,U[0]],[fin,null]]){q.material=m;R.setRenderTarget(t);R.compileAsync(sc,oc).catch(()=>{});}R.setRenderTarget(null);
   const self_={target:sceneRT,fin:fin.uniforms,cloud:cu,resize(w,h,n=0){const S=sets[n];w=Math.round(w);h=Math.round(h);S.w=w;S.h=h;S.s.setSize(w,h);S.cl.setSize(Math.max(1,w/3|0),Math.max(1,h/3|0));S.ao.setSize(Math.max(1,w>>1),Math.max(1,h>>1));for(const L of[S.B,S.U])L.forEach((x,i)=>x.setSize(Math.max(1,w>>i+1),Math.max(1,h>>i+1)));this.use(n);},
     use(n){const S=sets[n];({s:sceneRT,cl,ao,B,U}=S);const f=fin.uniforms;f.tS.value=S.s.texture;f.tC.value=S.cl.texture;f.tA.value=S.ao.texture;f.tZ.value=S.s.depthTexture;cu.tD.value=S.s.depthTexture;aoM.uniforms.tD.value=S.s.depthTexture;res.value.set(S.w>>1,S.h>>1);f.res.value.set(S.w,S.h);},
     render(scene,cam,k){R.setRenderTarget(sceneRT);R.render(scene,cam);vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);I.value.copy(vp).invert();cu.uC.value.copy(cam.position);near.value=cam.near;far.value=cam.far;proj.value.set(1/cam.projectionMatrix.elements[0],1/cam.projectionMatrix.elements[5]);cu.cover.value=k.cover;cu.base.value=k.base;cu.top.value=k.top;
