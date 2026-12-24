@@ -2,13 +2,14 @@
 // move over; squeeze through and touch none. A touched cow is offended, never hurt.
 import * as THREE from 'three';import {register} from './challenge.js';import {groundAt,rng,clamp,mix,ss,breathe,fx,keep} from './core.js';import {emit,on} from './bus.js';
 import {model,cloneModel} from './kit.js';import {road,view,limbs} from './ch_road.js';
-const COWS=30,CREEP=1.6,TOP=9.5,HERD=.9,REACH=17,MOO=['#d9d2c0','#b9ad97'],PETALS=['#6f8cf0','#8ea4ff','#9a84e4','#cfd9ff','#e8b93a'];
-const O=new THREE.Object3D(),A={x:0,z:0,h:0},E=new THREE.Vector3(),L=new THREE.Vector3(),NONE=new THREE.Matrix4().makeScale(0,0,0),used=[0,0,0,0,0,0,0];O.rotation.order='YXZ';
+const COWS=30,STEPS=12,STRIDE=1.55,HURRY=3.6,TURN=3.1,CREEP=1.6,TOP=9.5,HERD=.9,REACH=17,MOO=['#d9d2c0','#b9ad97'],PETALS=['#6f8cf0','#8ea4ff','#9a84e4','#cfd9ff','#e8b93a'];
+const O=new THREE.Object3D(),A={x:0,z:0,h:0},E=new THREE.Vector3(),L=new THREE.Vector3(),NONE=new THREE.Matrix4().makeScale(0,0,0),used=Array(STEPS+3).fill(0),SAT=STEPS+1,LOOK=STEPS+2;O.rotation.order='YXZ';
 let S=null,burst=()=>{},baked=null;
 // the cow has bones and no clips: pose her a few times at load and draw each pose as its own instanced mesh
 async function bake(){if(baked)return baked;
   const src=await model('people/Cow_Black_01.glb'),m=cloneModel(src);let skin;m.traverse(o=>{if(o.isSkinnedMesh)skin=o;});const root=new THREE.Group();root.add(m);const legs=limbs(root),v=new THREE.Vector3(),n=skin.geometry.attributes.position.count,out=[];
-  const poses=[()=>{},...[0,1,2,3].map(i=>()=>{legs.gait(i*Math.PI/2,.3,false);legs.set('Neck1',.12);}),
+  const poses=[()=>{},...Array.from({length:STEPS},(_,i)=>()=>{const a=i/STEPS*Math.PI*2;legs.gait(a,.3,false);// a cow nods once for every step of a front leg, and her tail swings along
+      legs.set('Neck1',.1+.07*Math.sin(a*2+.6));legs.set('Head',-.05*Math.sin(a*2+.2));legs.set('Tail1',.05,.22*Math.sin(a));}),
     // sat down: hind legs folded under her, front legs straight, head up to say what she thinks
     ()=>{for(const s of['L','R']){legs.set(s+'_Thigh',-1.25);legs.set(s+'_Calf',2.2);legs.set(s+'_UpperArm',.35);}legs.set('Neck1',-.35);legs.set('Head',-.15);},
     // head up and looking
@@ -16,7 +17,7 @@ async function bake(){if(baked)return baked;
   for(let k=0;k<poses.length;k++){for(const name in legs.L)legs.set(name,0);poses[k]();root.updateMatrixWorld(true);skin.skeleton.update();const P=new Float32Array(n*3);for(let i=0;i<n;i++){skin.getVertexPosition(i,v).applyMatrix4(skin.matrixWorld);v.toArray(P,i*3);}
     const g=new THREE.BufferGeometry();g.index=skin.geometry.index;g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('uv',skin.geometry.attributes.uv);g.computeVertexNormals();
     // sat: the rear end on the ground, the whole of her tipped back
-    if(k===5){g.computeBoundingBox();const b=g.boundingBox;g.translate(0,0,-b.min.z*.55);g.rotateX(-.42);g.translate(0,0,b.min.z*.55);g.computeBoundingBox();g.translate(0,-Math.max(g.boundingBox.min.y,-.42),0);}
+    if(k===SAT){g.computeBoundingBox();const b=g.boundingBox;g.translate(0,0,-b.min.z*.55);g.rotateX(-.42);g.translate(0,0,b.min.z*.55);g.computeBoundingBox();g.translate(0,-Math.max(g.boundingBox.min.y,-.42),0);}
     g.computeBoundingSphere();out.push(g);await breathe();}
   const mat=skin.material.clone();fx(mat);return baked=keep({geos:out,mat});}
 async function load(st){
@@ -28,28 +29,35 @@ async function load(st){
   const own=st.traffic.splice(0)[0];for(const[ds,l,c,m]of[[167,3.2,'#e9eae8',own?.m??1],[218,-3,'#1d3b66',0]])M.cars.push({ds0:ds,l0:l,ds,x:0,y:0,z:0,h:0,p:0,r:0,c,m,d:1,v:0});
   st.parked.push(...M.cars);
   // solid to the truck, like everything else that stands on a road
-  const near=st.near;st.near=(x,z,out)=>{near(x,z,out);for(const w of M.cows)if(Math.abs(w.x-x)<6&&Math.abs(w.z-z)<6){const a=Math.cos(w.h)*.6,b=Math.sin(w.h)*.6;out.push([w.x-a,w.z-b,w.x+a,w.z+b,99,.42]);}for(const v of M.cars)if(Math.abs(v.x-x)<7&&Math.abs(v.z-z)<7){const a=Math.cos(v.h)*1.35,b=Math.sin(v.h)*1.35;out.push([v.x-a,v.z-b,v.x+a,v.z+b,99,.88]);}return out;};
+  const near=st.near;st.near=(x,z,out)=>{near(x,z,out);for(const w of M.cows)if(Math.abs(w.x-x)<6&&Math.abs(w.z-z)<6){const a=Math.cos(w.h)*.6,b=Math.sin(w.h)*.6;out.push([w.x-a,w.z-b,w.x+a,w.z+b,99,.42]);}return out;};
   st.data.cume=M;home(M);let last=0;
   st.ticks.push((t,dt)=>{if(!M.held&&Math.hypot(st.patch.x-M.cows[0].x,st.patch.z-M.cows[0].z)>900)return;herd(M,t,dt);});
 }
-const home=M=>{M.held=M.live=false;M.won=undefined;M.walk=0;for(const w of M.cows)Object.assign(w,{ds:w.ds0,l:w.l0,to:w.l0,aside:0,sat:0,shove:0,touched:false,honks:0,look:0,turn:0,turned:null});for(const v of M.cars)v.ds=v.ds0;herd(M,0,0);};
+const home=M=>{M.held=M.live=false;M.won=undefined;M.walk=0;for(const w of M.cows)Object.assign(w,{ds:w.ds0,l:w.l0,to:w.l0,aside:0,sat:0,shove:0,v:0,rel:w.yaw,touched:false,honks:0,look:0,turn:0,turned:null});for(const v of M.cars){v.ds=v.ds0;v.struck=false;}herd(M,0,0);};
 // every cow, every frame: where she is, which pose she is in
 function herd(M,t,dt){
   const{rd,meshes}=M;
-  for(const v of M.cars){v.ds+=M.walk*dt;rd.at(v.ds,v.l0,A);v.x=A.x;v.z=A.z;v.h=A.h;v.y=groundAt(A.x,A.z);}
+  for(const v of M.cars){if(M.st.loose?.has(v))v.struck=true;if(v.struck)continue;v.ds+=M.walk*dt;rd.at(v.ds,v.l0,A);v.x=A.x;v.z=A.z;v.h=A.h;v.y=groundAt(A.x,A.z);}
   for(let i=0;i<M.cows.length;i++){const w=M.cows[i];
     if(w.aside>0){w.aside-=dt;// she does not wander back into a truck that is alongside
       if(w.aside<=0&&!w.touched){if(Math.abs(w.ds-M.q.ds)<6&&M.live)w.aside=.3;else w.to=w.l0;}}
-    const d=w.to-w.l,side=clamp(d,-3.2*dt,3.2*dt),moving=Math.abs(d)>.05;w.l+=side;if(w.sat>0)w.sat-=dt;// seeing off a clean driver: the last of them trot up behind
-    const trot=w.look&&M.q.ds-w.ds>8+i%5*2.2&&M.q.ds-w.ds<45,fwd=w.sat>0?0:trot?7:M.walk;w.ds+=fwd*dt;w.ph+=dt*(moving||trot?7:fwd>0?4.2:0);if(w.shove>0)w.shove-=dt;
+    // she goes only where she is facing: turn first, then walk, and the legs count the metres. Nobody glides
+    const d=w.to-w.l,off=Math.abs(d)>.12;if(w.sat>0)w.sat-=dt;if(w.shove>0)w.shove-=dt;
+    // seeing off a clean driver: the last of them trot up behind
+    const trot=w.look&&M.q.ds-w.ds>8+i%5*2.2&&M.q.ds-w.ds<45,rush=off&&w.aside>0;
+    // in a hurry she cuts across; drifting back to her place she takes her time
+    const want=w.shove>0?w.turn:w.look?0:off?Math.atan2(d,rush?.9+Math.max(0,.8-Math.abs(d)):4.5):M.walk?0:w.yaw,e=Math.atan2(Math.sin(want-w.rel),Math.cos(want-w.rel));w.rel+=clamp(e*5,-TURN,TURN)*dt;
+    const goal=w.sat>0||w.shove>0?0:trot?7:rush?HURRY*(.45+.55*clamp(Math.abs(d)/.9)):off?Math.max(M.walk,.8):M.walk,fast=goal*clamp(1.15-Math.abs(e)*.55,.3,1);w.v+=clamp(fast-w.v,-9*dt,6.5*dt);
+    // no walking into the one in front
+    if(w.v>.1&&!trot)for(const o of M.cows)if(o!==w){const a=o.ds-w.ds,b=o.l-w.l,r=Math.hypot(a,b);if(r<1.9&&r>.01){const f=(a*Math.cos(w.rel)+b*Math.sin(w.rel))/r;if(f>.55){w.v=Math.min(w.v,Math.max(o.v*.9,(r-1.15)*1.6,M.live&&Math.abs(w.ds-M.q.ds)<6?.9:0));if(rush&&o.aside<=0&&Math.sign(b)===Math.sign(d)){o.to=clamp(o.l+Math.sign(d)*1.3,-4.4,4.4);o.aside=Math.max(o.aside,w.aside);}}}}
+    w.ds+=Math.cos(w.rel)*w.v*dt;w.l=clamp(w.l+Math.sin(w.rel)*w.v*dt,-4.6,4.6);w.ph+=w.v*dt/(STRIDE*w.size)*Math.PI*2;
     rd.at(w.ds,w.l,A);
-    // she turns the way she is going; asked to look, she turns right round
-    const want=w.shove>0?w.turn:w.look?0:moving?Math.atan2(d,3.6):w.yaw;w.turned=(w.turned??w.yaw)+Math.atan2(Math.sin(want-(w.turned??w.yaw)),Math.cos(want-(w.turned??w.yaw)))*Math.min(1,dt*5);
-    const lunge=w.shove>0?Math.sin(clamp(w.shove/.6)*Math.PI)*.45:0,h=A.h+w.turned;w.x=A.x+Math.cos(h)*lunge;w.z=A.z+Math.sin(h)*lunge;w.h=h;
-    const pose=w.sat>0?5:w.look&&!trot?6:moving||fwd>0?1+(w.ph/(Math.PI/2)&3):0;
+    const lunge=w.shove>0?Math.sin(clamp(w.shove/.6)*Math.PI)*.45:0,h=A.h+w.rel;w.turned=w.rel;w.x=A.x+Math.cos(h)*lunge;w.z=A.z+Math.sin(h)*lunge;w.h=h;
+    const steps=w.v>.12||Math.abs(e)>.25&&!(w.sat>0);if(w.v<=.12&&steps)w.ph+=dt*4;// turning on the spot takes steps too
+    const pose=w.sat>0?SAT:w.look&&!trot?LOOK:steps?1+(Math.floor(w.ph/(Math.PI*2)*STEPS)%STEPS+STEPS)%STEPS:0;
     O.position.set(w.x,groundAt(w.x,w.z),w.z);O.rotation.set(0,Math.PI/2-h,0);O.scale.setScalar(w.size);O.updateMatrix();meshes[pose].setMatrixAt(used[pose]++,O.matrix);}
   // each pose draws only the cows that are in it. An unused one keeps a single empty instance, so it stays uploaded
-  for(let k=0;k<meshes.length;k++){const m=meshes[k];if(!used[k])m.setMatrixAt(0,NONE);m.count=used[k]||1;used[k]=0;m.instanceMatrix.needsUpdate=true;}
+  for(let k=0;k<meshes.length;k++){const m=meshes[k];if(!used[k])m.setMatrixAt(0,NONE);m.count=used[k]||1;m.visible=used[k]>0||(M.seen=(M.seen||0)+1)<COWS*60;used[k]=0;m.instanceMatrix.needsUpdate=true;}
 }
 // the nearest few ahead hear it and give the truck room, on whichever side they are already
 function honk(){const M=S;if(!M?.live||M.over||M.cool>0)return;M.cool=.55;M.honked=true;const tl=M.q.l;let n=0;
@@ -92,6 +100,8 @@ register('cume',{horn:true,name:'Rush hour',how:'',seconds:28,drive:true,load,
         // one shoves back, the next sits down on the spot. Both then move, in their own time
         if(M.touches&1){q.shove=.6;q.turn=Math.atan2(-dz,-dx)-(q.h-(q.turned||0));}else q.sat=1.6;
         clearOff(q,tl,30);burst(q.x,groundAt(q.x,q.z)+.6,q.z,MOO,14,1.8,1.6);emit('bump',{k:.25,kind:'animal',v:Math.abs(c.v)});if(M.touches<3)ctx.say(M.touches===1?w.shove:w.sit);}}
+    // nosing up against them: whoever is in front of the bumper, or leaning on the doors, makes room
+    if(inp.go>0&&Math.abs(c.v)<3.2&&!M.over)for(const q of M.cows){const a=q.ds-at,b=q.l-tl;if(a>-2.6&&a<5&&Math.abs(b)<2.3&&q.sat<=0&&!(q.aside>1)){const s=Math.sign(b)||1,to=clamp(tl+s*2.9,-4.4,4.4);q.to=to;q.aside=2;}}
     // the up arrow alone: after a moment behind somebody, lean on the horn
     if(!M.honked&&!M.steered&&!M.over){
       M.blocked=gap<7.5?M.blocked+dt:0;if(M.blocked>.55&&M.cool<=0){const before=M.honked;honk();M.honked=before;M.cool=.6;M.blocked=.25;ctx.blare?.();}}

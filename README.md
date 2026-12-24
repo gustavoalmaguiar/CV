@@ -2,7 +2,7 @@
 
 My CV is a small driving game on the real island of Terceira, in the Azores, where I grew up. Take the truck and have a look around.
 
-- **Drive:** hold `↑`. The road steers for you. `←` `→` to wander off it, `Space` while turning to drift, `H` to honk, `N` for the next song. On a phone, hold anywhere and slide; a second finger drifts.
+- **Drive:** hold `↑`. The road steers until you do: `←` `→` take the wheel, `Space` while turning to drift, `H` to honk, `N` for the next song. On a phone, hold anywhere and slide; a second finger drifts.
 - **Play for it:** nine places, nine short challenges, silver and gold. You cannot lose, and holding `↑` always gets you to the end.
 - **Music:** the truck radio plays Vtype. The songs are theirs and are not in this repository; the game runs fine without them.
 - **In a hurry:** press `CV` for the plain version, or read [cv.md](site/cv.md) or the [PDF](site/cv.pdf).

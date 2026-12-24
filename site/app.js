@@ -56,7 +56,7 @@ $('#share').onclick=async()=>{const b=card||await draw(),data={files:[new File([
   if(navigator.canShare?.(data)){try{await navigator.share(data);}catch(e){if(e.name!=='AbortError')keep(b);}}else keep(b);};
 $('#again').onclick=()=>{const L=$('#places'),o=L.hidden;L.hidden=!o;$('#again').setAttribute('aria-expanded',o);if(o){L.textContent='';slot.slice(1).forEach((s,i)=>{const li=document.createElement('li'),b=document.createElement('button');b.textContent=s.dataset.name;b.onclick=()=>game?.go(i);li.append(b);L.append(li);});}};
 {const n=parseInt(new URLSearchParams(location.search).get('beat'),10);if(n>0&&n<1e8){$('#beat').textContent=`A friend scored ${fmt(n)}.`;$('#beat').hidden=false;}}
-let goalW=0;const names=['Porto Martins','Angra','Lajes','São Mateus','Algar do Carvão','Serra do Cume','Santa Bárbara','Praia','Monte Brasil'],goal=$('#goal'),gb=goal.querySelector('b'),gs=goal.querySelector('span');let gd=-1;
+const nearEl=$('#near');let nearN='',goalW=0;const names=['Porto Martins','Angra','Lajes','São Mateus','Algar do Carvão','Serra do Cume','Santa Bárbara','Praia','Monte Brasil'],goal=$('#goal'),gb=goal.querySelector('b'),gs=goal.querySelector('span');let gd=-1;
 const ui={still,words:{trial:{name:'Trial run',how:'Press as often as you like.'},
     angra:{swish:'Swish.',rim:'Off the rim, and in.',glass:'Off the glass. It counts.',short:'Short.',long:'Long.',out:'Rim. No.',air:'Air. The dog looked away.',clock:'Shot clock.',gold:'Five from five. The dog is speechless.'},
     algar:{hit:'Got one.',early:'Too soon. That was a wet rock.',late:'Too late.',gone:'That one stays in the dark.',art:'Somebody got here first.',gold:'All eight. Good eyes.'},
@@ -67,10 +67,12 @@ const ui={still,words:{trial:{name:'Trial run',how:'Press as often as you like.'
   pmartins:{name:'Off the rocks',how:'Press in the air to flip.',now:'Now! Press to flip',flips:['','One flip','Two flips','Three. Ambitious'],gold:'Tens all round. The dog is telling everyone.',silver:'Clean in. The judges are pleased.',flop:'A belly landing. The sea has forgiven you.',none:'A very sensible jump. The judges wanted a flip.'},
   barbara:{name:'Connect everything',how:'Drive through the eight gates of light.',boost:'The gold one gives a boost.',gold:'Eight out of eight. The whole hill is online.',silver:'Connected. A few spots with one bar.',none:'Patchy coverage. The sunset did not mind.'},
   brasil:{name:'Last light',how:'Catch the paper lanterns.',gold:'All twelve. Angra will be talking about this one.',silver:'A good evening. Angra was looking.',none:'The other lanterns had an early night.'}},
-  started(){B.classList.remove('title');document.activeElement?.blur();hint(touch?'Hold anywhere to drive':'Hold ↑ to drive',touch?'Slide sideways to steer':'The road steers for you',60000);},
+  started(){B.classList.remove('title');document.activeElement?.blur();hint(touch?'Hold anywhere to drive':'Hold ↑ to drive',touch?'Slide sideways to steer':'The road steers until you do',60000);},
   used(k){if(k==='u'&&!used.u){used.u=1;setTimeout(()=>hint('Follow the light',touch?'A second finger drifts. Let go for a boost.':'Turn and hold Space to drift. Let go for a boost.',5200),1300);}},
   zone(i){near=i;links.forEach((a,k)=>k===i?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));},
   goal(phase,i){goalW=0;gb.textContent=phase==='story'?names[i]:i<8?'Next: '+names[i+1]:'The whole island';},
+  // the "?" over a side quest that is close and not found yet
+  near(x,y,d){if(x===null){nearEl.classList.remove('on');return;}x=Math.max(30,Math.min(innerWidth-30,x));y=Math.max(innerWidth<=820?292:120,Math.min(innerHeight*.6,y));nearEl.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;const n=Math.round(d/5)*5+' m';if(n!==nearN)nearEl.lastChild.textContent=nearN=n;nearEl.classList.add('on');},
   mark(x,y,d){if(x===null||x===undefined){if(gd!==null){goal.classList.remove('on');gd=null;}return;}const half=(goalW||=goal.offsetWidth/2+10);x=Math.max(half,Math.min(innerWidth-half,x));y=Math.max(innerWidth<=820?(innerHeight>innerWidth?312:150):x<340?170:x>innerWidth-190?110:70,Math.min(innerHeight*.62,y));goal.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;const m=Math.round(d);if(m!==gd){gs.textContent=m+' m';if(gd===null)goal.classList.add('on');gd=m;}},
   // 200 words a minute, and a second to find the card
   readTime:i=>1500+arts[i].textContent.split(/\s+/).length*300,

@@ -17,7 +17,12 @@ Medals are silver and gold only. Anything less is a quiet tick in the passport: 
 
 ## Driving
 - Arcade model with a controlled drift angle, so the truck can slide but never spin out.
-- Steering help fades out fast when the player steers and returns softly. It never snaps.
+- The road steers until the player does. From then on the wheel is theirs: no pull back to the lane, no speed limit, wherever they go. It is given back softly when the truck runs along the road by itself, after 3.5 s of no steering beside it, or after hitting a wall there with no hands on the wheel. It never snaps.
+- An orange "?" with a distance hangs over the nearest side quest not found yet: a reason to leave the road, and a way to find it.
+- People who are hit become ragdolls: thrown where the truck was going, over the bonnet when square on, spun aside when clipped. Then they get up and complain.
+- In Angra the dog takes the shots himself: a proper jump shot, with a reaction to every result.
+- Cars are boxes with mass, spin and tyre grip (`crash.js`, sequential impulses as in Box2D). Rammed cars slide, spin and shove others; traffic finds its lane again.
+- Animals and people move only where they face, and their legs count the metres.
 - Walls are slid along. Only a square hit stops the truck. Stuck for 0.8 s with the throttle held: back out by itself. Twice: fade to the road.
 - Space or a second finger: drift when turning above 9 m/s, otherwise honk. `H` always honks.
 - Letting go of a drift gives a boost in three sizes by how long it was held.

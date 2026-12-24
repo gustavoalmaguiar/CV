@@ -49,7 +49,7 @@ export function makeScore({scene,c,tour,run,boost,burst,still=false}){
     if(d<s.min&&Math.abs(c.v)>12){s.min=d;s.side=-dx*Math.sin(c.h)+dz*Math.cos(c.h)>0?1:-1;}
     else if(s.min<=1.2&&d>s.min+.6){s.done=true;const hair=s.min<=.5;emit('near',{hair,kind,side:s.side});add(hair?'hair':'near',hair?250:100,hair?35:25);}};
   const passes=st=>{if(counting)return;const hx=Math.cos(c.h),hz=Math.sin(c.h);mine[0]=c.x-hx*1.35;mine[1]=c.z-hz*1.35;mine[2]=c.x+hx*1.5;mine[3]=c.z+hz*1.5;
-    for(const L of[st.traffic,st.parked])for(const v of L)pass(v,v.x,v.z,Math.cos(v.h),Math.sin(v.h),1.35,.88,'car');
+    for(const L of[st.traffic,st.parked])for(const v of L)if(!v.loose&&!st.loose?.has(v)/* a car you just rammed is not a near miss */)pass(v,v.x,v.z,Math.cos(v.h),Math.sin(v.h),1.35,.88,'car');
     for(const b of st.herd()){const h=b.rotation.y;pass(b,b.position.x,b.position.z,Math.sin(h),Math.cos(h),.7,.42,b===st.data.bull?'bull':'cow');}};
   const tell=()=>{const d=drift&&drift.t>=.4?Math.round(drift.t*10)*10:0,k=mult+' '+left.toFixed(2)+' '+(meter|0)+' '+d;if(k!==told){told=k;emit('combo',{mult,left:left/WINDOW,boost:meter/100,drift:d});}};
   return{

@@ -18,7 +18,11 @@ else{await jump(g,1);await wait(3000);await g.waitForFunction(()=>__game.dbg.lif
     const depth=()=>{let worst=0,who='';for(const w of meshes()){const q=w.geometry,U=w.material.userData.u,D=U.vat.value.image.data,n=U.vn0.value,A=q.attributes.iA.array,P=q.attributes.iP.array,R=q.attributes.iR.array;
       for(let k=0;k<q.instanceCount;k++){const f0=A[k*4],f1=A[k*4+1],t=A[k*4+2],s=A[k*4+3],px=P[k*4],py=P[k*4+1],pz=P[k*4+2],yaw=P[k*4+3],pc=Math.cos(R[k*3]),ps=Math.sin(R[k*3]),hip=R[k*3+1],tc=Math.cos(R[k*3+2]),ts=Math.sin(R[k*3+2]),yc=Math.cos(yaw),ys=Math.sin(yaw);
         for(let i=0;i<n;i+=3){const a=(f0*n+i)*4,b=(f1*n+i)*4;let x=(D[a]*(1-t)+D[b]*t)/8000,y=(D[a+1]*(1-t)+D[b+1]*t)/8000-U.lo.value-.95,z=(D[a+2]*(1-t)+D[b+2]*t)/8000;
-          [x,z]=[x*tc+z*ts,z*tc-x*ts];[y,z]=[y*pc-z*ps,y*ps+z*pc];const h=py+(y+hip)*s;if(h-py>.3)continue;const wx=px+(x*yc+z*ys)*s,wz=pz+(z*yc-x*ys)*s,deep=core.groundAt(wx,wz)-h;if(deep>worst){worst=deep;const m=st.folk.find(q=>Math.abs(q.x-px)<.001&&Math.abs(q.z-pz)<.001);who=(m?m.st+' '+(m.face2||'')+' t'+m.el.toFixed(2)+' lie'+(m.lie||0).toFixed(2):'?')+' f'+f0+'/'+f1+' w'+t.toFixed(2)+' pitch'+R[k*3].toFixed(2)+' h'+(h-py).toFixed(2)+' g'+(core.groundAt(wx,wz)-py).toFixed(2)+' flag'+(px-wx).toFixed(1);}}}}return[worst,who];};
+          [x,z]=[x*tc+z*ts,z*tc-x*ts];[y,z]=[y*pc-z*ps,y*ps+z*pc];const h=py+(y+hip)*s;if(h-py>.3)continue;const wx=px+(x*yc+z*ys)*s,wz=pz+(z*yc-x*ys)*s,deep=core.groundAt(wx,wz)-h;if(deep>worst){worst=deep;const m=st.folk.find(q=>Math.abs(q.x-px)<.001&&Math.abs(q.z-pz)<.001);who=(m?m.st+' '+(m.face2||'')+' t'+m.el.toFixed(2)+' lie'+(m.lie||0).toFixed(2):'?')+' f'+f0+'/'+f1+' w'+t.toFixed(2)+' pitch'+R[k*3].toFixed(2)+' h'+(h-py).toFixed(2)+' g'+(core.groundAt(wx,wz)-py).toFixed(2)+' flag'+(px-wx).toFixed(1);}}}}
+      // and whoever is falling in their own skin, skinned the same way
+      for(const B of d.life.men.filter(Boolean))for(const w of B.rag.meshes){if(!w.visible)continue;w.updateMatrixWorld(true);const v=w.position.clone(),P=w.geometry.attributes.position;
+        for(let i=0;i<P.count;i+=3){w.applyBoneTransform(i,v.fromBufferAttribute(P,i)).applyMatrix4(w.matrixWorld);const deep=core.groundAt(v.x,v.z)-v.y;if(deep>worst){worst=deep;who='ragdoll';}}}
+      return[worst,who];};
     const STANDING=/^(calm|watch|mad|dust|notice|flee)$/,out=[];
     const scene=(name,{V,people,angle=0,lane=0,sec=12,from=-30,stop,weave})=>{let seed=11;const R=()=>(seed=seed*16807%2147483647)/2147483647;st.folk.length=0;
       for(const[a,l,hd,wit]of people){const[x,z]=at(a,l),p=life.someone(R,{c:R()*7|0,x,z,hx:x,hz:z,h:h0+hd,hh:h0+hd,wit});st.folk.push(p);}
@@ -26,9 +30,11 @@ else{await jump(g,1);await wait(3000);await g.waitForFunction(()=>__game.dbg.lif
       stat.closest=9;const h=h0+angle;let[cx,cz]=at(from,lane);cx-=Math.cos(h-h0)*0;
       for(let i=0;i<sec*60;i++){const t=i/60,v=stop&&t>stop?Math.max(0,V-(t-stop)*12):V,hh=h+(weave?Math.sin(t*2)*.25:0);cx+=Math.cos(hh)*v/60;cz+=Math.sin(hh)*v/60;const c={x:cx,y:core.groundAt(cx,cz),z:cz,h:hh,v,air:0};
         const[mx,mz]=at(10,0);eye.set(mx-Math.cos(h0)*14,core.groundAt(mx,mz)+4,mz-Math.sin(h0)*14);core.state.fx=Math.cos(h0);core.state.fz=Math.sin(h0);d.life.update(1/60,t,eye,c,d.slots,true);
-        let dives=0,mad=0;for(const m of M){const p=m.p,j=Math.hypot(p.x-m.px,p.z-m.pz);o.jump=Math.max(o.jump,j);m.px=p.x;m.pz=p.z;o.states.add(p.st);if(/^(air|down|roll)$/.test(m.was)&&/^(calm|watch|notice|flee|mad)$/.test(p.st))o.popped++;m.was=p.st;
-          if(/^(stagger|stumble)$/.test(p.st)||p.st==='air'&&!p.dive||p.brush)m.touched=true;if(!STANDING.test(p.st))m.down+=1/60;else m.down=0;m.longest=Math.max(m.longest,m.down);
-          m.fly=p.st==='air'?m.fly+1/60:0;m.flew=Math.max(m.flew,m.fly);
+        let dives=0,mad=0;for(const m of M){const p=m.p,j=Math.hypot(p.x-m.px,p.z-m.pz);
+          // on foot nobody covers more than 25 cm in a frame. Someone thrown may go as fast as what threw them, never faster
+          o.jump=Math.max(o.jump,j-(p.st==='rag'||m.was==='rag'?Math.max(0,V*1.25/60-.25):0));m.px=p.x;m.pz=p.z;o.states.add(p.st);if(/^(air|down|roll|rag)$/.test(m.was)&&/^(calm|watch|notice|flee|mad)$/.test(p.st))o.popped++;m.was=p.st;
+          if(/^(stagger|stumble|rag)$/.test(p.st)||p.st==='air'&&!p.dive||p.brush)m.touched=true;if(!STANDING.test(p.st))m.down+=1/60;else m.down=0;m.longest=Math.max(m.longest,m.down);
+          m.fly=p.st==='air'||p.st==='rag'&&p.rag&&p.rag.out[1]-core.groundAt(p.x,p.z)>1.3?m.fly+1/60:0;m.flew=Math.max(m.flew,m.fly);
           if(p.dive&&/^(air|down|up|roll)$/.test(p.st))dives++;if(p.st==='mad'){mad++;if(!m.touched)o.crossUntouched++;}}
         o.most=Math.max(o.most,dives);o.angry=Math.max(o.angry,mad);
         for(let a=0;a<M.length;a++)for(let b=a+1;b<M.length;b++){const p=M[a].p,q=M[b].p;if(p.st==='flee'&&p.v>1&&q.st==='flee'&&q.v>1)o.apart=Math.min(o.apart,Math.hypot(p.x-q.x,p.z-q.z));}

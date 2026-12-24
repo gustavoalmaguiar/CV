@@ -7,7 +7,9 @@ Gustavo Aguiar's CV as a driving game on the real island of Terceira. Static sit
 - **Speed is a feature.** Budget: 5 ms per frame at 1512x860 on an M5 Pro, `npm run perf`. Measure before and after any change to `site/world/`. A capped 60 fps reading proves nothing.
 - **Never cause a shader rebuild while driving.** Do not toggle `castShadow` on lights, add lights, hide a light (or anything a light is parented to), or change fog or environment types at run time. Fade `light.intensity` and `light.shadow.intensity` instead. `npm run hitch` shows it as `getProgramParameter`.
 - **Loading must not be felt.** The next place is built while you drive, in slivers after each frame: call `breathe()` in any loop that runs longer than a millisecond or two, and leave heavy maths to `worker.js`. Never create a light map, resize a render target or hand the scene a new environment texture in flight. `npm run flight` shows the gaps between frames.
-- **People walk, they never slide.** Move a person only through their heading and speed, so the gait always matches the ground. `npm run gait` checks it.
+- **People and animals walk, they never slide.** Move them only through their heading and speed, so the legs always match the ground. `npm run gait` and `npm run cows` check it.
+- **Whoever steers is the driver.** `c.own` in `drive.js`: the road never pulls, brakes or caps the speed of somebody who has the wheel. It only takes over again softly, near the road, with no hands on the wheel. `npm run steer` checks it.
+- **Cars are bodies, not walls.** Parked cars and traffic are boxes with mass in `crash.js`; never register one with `solid()`. `npm run cars` checks momentum, spin and overlaps.
 - **Shadows must touch their owners.** The light's bias is a share of its range, so keep the range short. `npm run wheels` checks the truck against the ground.
 - **The truck never stops for a story, and every story can be read.** It opens on landing and stays for the drive. `npm run lap` times each one against 200 words a minute.
 - **Medals are silver and gold only.** Anything less is a quiet tick. Hitting people never pays.
@@ -15,7 +17,7 @@ Gustavo Aguiar's CV as a driving game on the real island of Terceira. Static sit
 - **We tested Rapier and kept our own physics**: more crashes, five times the work per frame, 0.6 MB more. Do not add it again without new numbers.
 - **Phones run out of memory first.** After upload the CPU copy goes: `shed(texture)`, `freeze(mesh)`. Leaving a place unloads it, so anything cached at module level and shared between places must be wrapped in `keep()`, or the next place finds it gone. `npm run memory` checks a phone-sized page, lap after lap. Add `?debug` to the address to see it on a real one.
 - **One key must be enough.** Holding `↑` has to carry a visitor from story to story with no steering. `npm run play` checks it.
-- **Solid means solid.** Everything placed in the world registers itself with `solid()` and asks `map.free()` first, so nothing stands in a wall and nothing can be driven through. `npm run crash` checks it at full throttle.
+- **Solid means solid.** Everything placed in the world registers itself with `solid()` and asks `map.free()` first, so nothing stands in a wall and nothing can be driven through. Never open a wall because the lane runs through it: move the lane (`BENDS` in `tour.js`) or the house (`TRIM` in `buildings.js`). `npm run solid` finds anything visible without a wall; `npm run crash` drives at it full throttle.
 - **Use the map before making things up.** Shops, poles, bus stops, crossings, benches and trees come from the data in `stage_*.json`. Street lamps, parked cars, washing lines and people are plausible fill, not data. Do not present them as mapped.
 - **Words live in one place:** `tools/page.py`. Never edit `site/index.html`, `cv.md`, `story.md`, `resume.json` or `llms.txt` by hand; they are generated together. Then run `npm run pdf`.
 - **Do not invent facts about Gustavo.** He was raised in Porto Martins, not born there. School and basketball were in Angra. No phone number on the site. **Never name customers**, anywhere in this repo. His GitHub is `gustavoalmaguiar`. He is an engineering manager leading development, R&D and agentic engineering in Products and Platforms, no longer on the delivery side.
@@ -32,6 +34,9 @@ Gustavo Aguiar's CV as a driving game on the real island of Terceira. Static sit
 | `site/app.js` | Title, cards, map, quest list, CV overlay |
 | `site/world/main.js` | Game loop: modes, camera, flights, goals, quests, input, quality steps |
 | `site/world/drive.js` `juice.js` | Truck physics, drift, boost, road assist, collisions; smoke, skid marks, body springs |
+| `site/world/crash.js` | Cars hitting cars: box contacts, impulses, tyres, and how traffic finds its lane again |
+| `site/world/ragdoll.js` | People who are hit: a Verlet body of 16 points, drawn with their own skeleton, handed back to the crowd when they get up |
+| `site/world/dog.js` | The dog's jump shot in Angra |
 | `site/world/life.js` `poses.js` `loose.js` | People and traffic, their falls and reactions; crates and chairs that fly |
 | `site/world/challenge.js` `challenges.js` `ch_*.js` | The two lights of a place and the nine challenges, one file each. The interface is explained at the top of `challenge.js` |
 | `site/world/score.js` | Points, combo, blooms, near misses, medals, saved progress |
@@ -61,6 +66,11 @@ npm run challenge:road -- cume good up    # smateus, cume, lajes
 npm run random -- 201     # a player who presses anything, from a seed
 npm run memory            # a phone-sized page, lap after lap: memory must not grow
 node tools/test/hop.mjs   # all 72 jumps from place to place by map. W=390 for a phone
+npm run cars              # crashes: momentum kept, spin, nothing left overlapping, traffic recovers
+npm run solid             # everything visible you could drive through, all nine places, then real drives at walls
+npm run steer             # the road drives until the player does, and gives way at once
+npm run human             # a bot that looks, reacts late and overcorrects has to finish every place by hand
+npm run cows              # cows walk aside, they never glide
 npm run people            # nobody sinks, floats or is launched twice
 npm run score -- points   # points, stop, finale
 npm run radio -- play     # the radio. Alone: a busy computer freezes the audio clock

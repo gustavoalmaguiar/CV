@@ -1,6 +1,7 @@
 // Everything that moves and is not the player: people, traffic, gulls. One draw call per material, however many there are.
 // People: each walk, talk and wave is played once at load and written to a texture, so the GPU poses the whole crowd.
-import * as THREE from 'three';import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';import {state,G,fx,rep,groundAt,clamp,mix,get,work,breathe,shed,Q} from './core.js';import {model,cloneModel,forget} from './kit.js';import {on} from './bus.js';import {SEQ,poser} from './poses.js';import {makeLoose} from './loose.js';import {limbs} from './ch_road.js';
+import * as THREE from 'three';import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';import {state,G,fx,rep,groundAt,shoreAt,clamp,mix,ss,get,work,breathe,shed,Q} from './core.js';import {model,cloneModel,forget} from './kit.js';import {on} from './bus.js';import {SEQ,poser} from './poses.js';import {makeLoose} from './loose.js';import {limbs} from './ch_road.js';import {rejoin,detour,tidy,crashes} from './crash.js';
+import {makeSim,skinned,lie as lying,faceDown,carried,JOINTS,NJ,COPIES} from './ragdoll.js';
 export const DRIVER='Male_Adult_14';export const WHO=['Male_Adult_02','Female_Adult_07','Male_Adult_05','Female_Adult_09','Male_Adult_14','Female_Adult_05','Male_Adult_03','Gardener_Male_01','Construction_Male_01','Delivery_Male_01'];
 // first frame, frames, seconds, plays back and forth
 const CLIP={idle:[0,8,3.6,1],walk:[8,16,1.2,0],run:[24,14,.7,0],talk:[38,18,7,1],wave:[56,12,2.8,0],angry:[68,18,6,1]},TW=1024,MAXP=36,MAXC=44;
@@ -8,7 +9,7 @@ const CLIP={idle:[0,8,3.6,1],walk:[8,16,1.2,0],run:[24,14,.7,0],talk:[38,18,7,1]
 const AT={},SPEC=[];let FR=86;for(const[k,L]of Object.entries(SEQ)){AT[k]=[FR,L.length];FR+=L.length;SPEC.push(...L);}
 // how high the hips must be so that nothing is under the ground: one number per frame standing, and a table by pitch
 // for the frames a spin turns, and by pitch and roll for the one that rolls
-const NP=48,NT=16,TAU=Math.PI*2,SPIN=[...Array(AT.flail[1]+AT.sprawl[1]+AT.tuck[1])].map((_,i)=>AT.flail[0]+i);
+const NP=48,NT=16,TAU=Math.PI*2,SPIN=[...Array(AT.dive[1]+AT.sprawl[1]+AT.tuck[1])].map((_,i)=>AT.dive[0]+i);
 export const CARS=[{f:'cars/hatch.glb',len:4.05,paint:/_body$/,skip:/INTERIOR/},{f:'cars/punto.glb',len:3.84,paint:/_body$/,skip:/interior|brakes/},{f:'cars/compact.glb',len:3.3,skip:/void/},{f:'cars/van.glb',len:4.6},{f:'cars/sedan86.glb',len:4.3,paint:/Bodycolor/,skip:/INTERIOR|BADGES/},{f:'cars/sedan.glb',len:4.6,paint:/_body$/,skip:/void/},{f:'truck.glb',len:4.7,paint:/body$/,skip:/interior|badges/i,skipName:/Interior|Dashboard|Engine|Suspension|Exhaust|Transfer|Steering|Seat|Doorcard|Brakes_|Rollbar|BADGES/i}];
 export const PAINT=['#e9eae8','#e9eae8','#dfe1e0','#b9bdc0','#8d9296','#4a4e53','#1b1d20','#7d1814','#1d3b66','#3b5d7d','#5b6f52','#c9bfa6'];
 // draws nothing itself but gives a body with a hollow underside a solid shadow
@@ -19,10 +20,14 @@ async function bake(name,clips){
   const P=[];m.traverse(q=>{if(!q.isSkinnedMesh)return;const g=q.geometry,a=g.attributes,n=a.position.count,p=new Float32Array(n*3),o=new Float32Array(n*3),si=new Uint16Array(n*4),sw=new Float32Array(n*4),v=new THREE.Vector3();for(let i=0;i<n;i++){v.fromBufferAttribute(a.position,i).applyMatrix4(q.bindMatrix).toArray(p,i*3);v.fromBufferAttribute(a.normal,i).transformDirection(q.bindMatrix).toArray(o,i*3);let s=0;for(let k=0;k<4;k++){si[i*4+k]=a.skinIndex.getComponent(i,k)*16;s+=sw[i*4+k]=a.skinWeight.getComponent(i,k);}for(let k=0;k<4;k++)sw[i*4+k]/=s||1;}P.push({q,n,p,o,si,sw,mats:new Float32Array(FR*q.skeleton.boneMatrices.length)});});
   // pose the skeleton here, let the worker move the skin. The feet also tell us how fast each gait really travels
   const feet=[];m.traverse(b=>{if(b.isBone&&/[LR]_Foot$/.test(b.name))feet.push(b);});const pace={},v=new THREE.Vector3();await breathe();
-  for(const[k,[f0,nf,sec,pp]]of Object.entries(CLIP)){const c=clips[pick[k]],D=pp?Math.min(sec,c.duration):c.duration;mx.stopAllAction();mx.clipAction(c).reset().play();const Z=[];for(let j=0;j<nf;j++){mx.setTime(pp?D*.999*j/(nf-1):D*j/nf);root.updateMatrixWorld(true);if(k==='walk'||k==='run')Z.push(feet.map(b=>{b.getWorldPosition(v);return[v.y,v.z];}));for(const x of P){x.q.skeleton.update();x.mats.set(x.q.skeleton.boneMatrices,(f0+j)*x.q.skeleton.boneMatrices.length);}}
+  // where the joints are in every frame: a ragdoll starts from the picture that is on the screen
+  const J=new Float32Array(FR*NJ*3),bones=JOINTS.map(k=>{let q;m.traverse(b=>{if(b.name.endsWith('Bip01_'+k))q=b;});return q;}),note=f=>{for(let k=0;k<NJ;k++)bones[k].getWorldPosition(v).toArray(J,(f*NJ+k)*3);
+    // the head's point is in the middle of the head, not at the top of the neck
+    const h=(f*NJ+3)*3,n=(f*NJ+2)*3;v.set(J[h]-J[n],J[h+1]-J[n+1],J[h+2]-J[n+2]).setLength(.09);J[h]+=v.x;J[h+1]+=v.y;J[h+2]+=v.z;};
+  for(const[k,[f0,nf,sec,pp]]of Object.entries(CLIP)){const c=clips[pick[k]],D=pp?Math.min(sec,c.duration):c.duration;mx.stopAllAction();mx.clipAction(c).reset().play();const Z=[];for(let j=0;j<nf;j++){mx.setTime(pp?D*.999*j/(nf-1):D*j/nf);root.updateMatrixWorld(true);note(f0+j);if(k==='walk'||k==='run')Z.push(feet.map(b=>{b.getWorldPosition(v);return[v.y,v.z];}));for(const x of P){x.q.skeleton.update();x.mats.set(x.q.skeleton.boneMatrices,(f0+j)*x.q.skeleton.boneMatrices.length);}}
     if(Z.length){const V=[];for(let j=0;j<nf;j++){const a=Z[j],b=Z[(j+1)%nf],i=a[0][0]<a[1][0]?0:1,w=(a[i][1]-b[i][1])/(D/nf);if(w>0)V.push(w);}V.sort((a,b)=>a-b);pace[k]={v:V[V.length>>1]||1.2,d:D};}await breathe();}
   mx.stopAllAction();mx.clipAction(clips[pick.idle]).reset().play();mx.setTime(0);root.updateMatrixWorld(true);const pose=poser(m);
-  for(let j=0;j<SPEC.length;j++){pose(SPEC[j]);root.updateMatrixWorld(true);for(const x of P){x.q.skeleton.update();x.mats.set(x.q.skeleton.boneMatrices,(86+j)*x.q.skeleton.boneMatrices.length);}await breathe();}
+  for(let j=0;j<SPEC.length;j++){pose(SPEC[j]);root.updateMatrixWorld(true);note(86+j);for(const x of P){x.q.skeleton.update();x.mats.set(x.q.skeleton.boneMatrices,(86+j)*x.q.skeleton.boneMatrices.length);}await breathe();}
   let lo=1e9;for(const x of P){const n=x.n,r=await work({op:'skin',p:x.p,o:x.o,si:x.si,sw:x.sw,mats:x.mats,n,fr:FR,len:TW*Math.ceil(n*FR/TW)*4});x.d=r.d;lo=Math.min(lo,r.lo);}
   const low=new Float32Array(FR),spin={},roll=[],base=lo/8000+.95;
   // the lowest point of a frame with the hips at nought, rolled by tw and then pitched by a
@@ -37,11 +42,13 @@ async function bake(name,clips){
     fx(o,s=>{rep(s,'vertexShader','#include <common>','#include <common>\n'+head,'#include <beginnormal_vertex>','ivec4 nt=vt(iA.z<.5?iA.x:iA.y);vec2 oc=vec2(float(nt.w&255),float((nt.w>>8)&255))/127.5-1.;vec3 on=vec3(oc.x,1.-abs(oc.x)-abs(oc.y),oc.y);if(on.y<0.)on.xz=(1.-abs(on.zx))*vec2(on.x<0.?-1.:1.,on.z<0.?-1.:1.);vec3 objectNormal=turn(normalize(on));','#include <begin_vertex>',pos);rep(s,'fragmentShader','#include <common>','#include <common>\nvarying vec3 vC;uniform float tn;','#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),vC,tn);');});
     const dm=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});dm.onBeforeCompile=s=>{Object.assign(s.uniforms,U);rep(s,'vertexShader','#include <common>','#include <common>\n'+head,'#include <begin_vertex>',pos);};dm.customProgramCacheKey=()=>'crowd';
     const w=new THREE.Mesh(g,o);w.customDepthMaterial=dm;w.frustumCulled=false;w.castShadow=!cut;w.receiveShadow=true;w.matrixAutoUpdate=false;w.visible=false;meshes.push(w);}
+  // the model once more, standing still, for the copies that fall
+  mx.stopAllAction();mx.clipAction(clips[pick.idle]).reset().play();mx.setTime(0);root.updateMatrixWorld(true);const rag=skinned(P,J.subarray(0,NJ*3),COPIES);await breathe();
   // the callbacks above keep this whole function's variables alive, so the skinning inputs are emptied by hand
   for(const x of P)x.p=x.o=x.si=x.sw=x.mats=x.d=null;
   // the crowd wears only its colour pictures. The man in the truck is drawn from the model itself and keeps the rest
   if(name!==DRIVER){const worn=new Set(P.map(x=>x.q.material.map?.source));src.traverse(o=>{for(const mt of[].concat(o.material||[]))for(const k in mt){const t=mt[k];if(t?.isTexture&&!worn.has(t.source)){t.source.data?.close?.();mt[k]=null;}}});}
-  return{iP,iA,iC,iR,pace,meshes,low,spin,roll,n:0};
+  return{iP,iA,iC,iR,pace,meshes,low,spin,roll,J,rag,lo:lo/8000,n:0};
 }
 async function carModel(c){
   const src=await model(c.f),m=cloneModel(src);m.updateMatrixWorld(true);const by=new Map(),bb=new THREE.Box3(),front=new THREE.Vector3();let fn=0;
@@ -54,8 +61,8 @@ async function carModel(c){
   return{meshes,n:0,wide:z?s.x/s.z*c.len:s.z/s.x*c.len};
 }
 export function makeLife(scene,{still,up}={}){
-  const men=WHO.map(()=>null),cars=CARS.map(()=>null),grp=new THREE.Group();scene.add(grp);const O=new THREE.Object3D(),C=new THREE.Color();O.rotation.order='YZX';
-  const got=(async()=>{const clips=Object.fromEntries((await get('people/clips.json')).map(c=>{const a=THREE.AnimationClip.parse(c);a.uuid=c.name;return[c.name,a];}));const one=async i=>{const B=await bake(WHO[i],clips);if(Q.live)await up?.(B.meshes);men[i]=B;grp.add(...B.meshes);};const car=async i=>{cars[i]=await carModel(CARS[i]);grp.add(...cars[i].meshes);};await Promise.all([one(0),one(1),...CARS.map((_,i)=>car(i))]);// the rest of the cast comes once the game is running, so it costs the first visit nothing
+  const men=WHO.map(()=>null),cars=CARS.map(()=>null),grp=new THREE.Group();scene.add(grp);const O=new THREE.Object3D(),C=new THREE.Color();O.rotation.order='YZX';const dolls=new THREE.Group();scene.add(dolls);
+  const got=(async()=>{const clips=Object.fromEntries((await get('people/clips.json')).map(c=>{const a=THREE.AnimationClip.parse(c);a.uuid=c.name;return[c.name,a];}));const one=async i=>{const B=await bake(WHO[i],clips);if(Q.live)await up?.([...B.meshes,...B.rag.meshes]);men[i]=B;grp.add(...B.meshes);dolls.add(...B.rag.meshes);};const car=async i=>{cars[i]=await carModel(CARS[i]);grp.add(...cars[i].meshes);};await Promise.all([one(0),one(1),...CARS.map((_,i)=>car(i))]);// the rest of the cast comes once the game is running, so it costs the first visit nothing
     (async()=>{while(!Q.live)await new Promise(r=>setTimeout(r,60));const rest=WHO.map((_,i)=>i).slice(2);rest.forEach(i=>model('people/'+WHO[i]+'.glb').catch(()=>{}));for(const i of rest)await one(i);})().catch(e=>console.error(e));})();
   // soft contact shadow, so nothing looks like it hovers
   const cv=document.createElement('canvas');cv.width=cv.height=64;{const x=cv.getContext('2d'),d=x.createImageData(64,64);for(let j=0;j<64;j++)for(let i=0;i<64;i++){const u=Math.abs(i-31.5)/31.5,v=Math.abs(j-31.5)/31.5,r=Math.pow(Math.pow(u,3)+Math.pow(v,3),1/3);d.data[(j*64+i)*4+3]=255*(q=>q*q*(3-2*q))(clamp((1-r)*2.1));}x.putImageData(d,0,0);}
@@ -63,11 +70,11 @@ export function makeLife(scene,{still,up}={}){
   const put=(x,y,z,h,p=0,r=0)=>{O.position.set(x,y,z);O.rotation.set(0,-h,0);O.rotateZ(p);O.rotateX(-r);O.updateMatrix();};
   // sits a car on the slope it is on
   const seat=v=>{const c=Math.cos(v.h),s=Math.sin(v.h),g=(a,b)=>groundAt(v.x+c*a-s*b,v.z+s*a+c*b),f=g(1.25,0),b=g(-1.25,0),l=g(0,-.7),r=g(0,.7);v.y=(f+b)/2;v.p=Math.atan2(f-b,2.5);v.r=Math.atan2(r-l,1.4);};
-  const stat={people:0,cars:0,closest:9,hits:0,dives:0,hit:0,at:[0,0,0],puffs:[],angry:0};const loose=makeLoose(scene);on('arrive',d=>loose.reset(d.stop));
+  const stat={people:0,cars:0,closest:9,hits:0,dives:0,hit:0,at:[0,0,0],puffs:[],angry:0};const loose=makeLoose(scene);let near_=[];on('arrive',d=>{loose.reset(d.stop);for(const s of near_)if(s&&s.ix===d.stop)tidy(s);});
   // Nobody slides. A person has a place, a heading and a speed, moves only the way they face, and picks the gait that matches.
   // Being knocked over is the one time they leave their feet:
   //   calm > notice > flee (a hop, a sidestep, a sprint, or a dive) > watch
-  //   touched: stagger, stumble or air > down (roll aside) > up > dust > mad > calm
+  //   touched: stagger, stumble, or rag (a real fall, ragdoll.js) > down (roll aside) > up > dust > mad > calm
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),along=(p,u)=>{const a=p.path,n=a.length/2-1,q=clamp(u/2,0,n-.001),i=q|0,f=q-i;return[mix(a[i*2],a[i*2+2],f),mix(a[i*2+1],a[i*2+3],f)];},near=[];
   const turn=(p,h,dt,rate)=>{p.h+=clamp(wrap(h-p.h),-rate*dt,rate*dt);};
   const go=(p,h,v,dt,rate=5,acc)=>{turn(p,h,dt,rate);const d=wrap(h-p.h),want=v*clamp(Math.cos(d)*1.25,.12,1);p.v+=clamp(want-p.v,-7*dt,(acc||(v>2?10:2.6))*dt);};
@@ -80,27 +87,56 @@ export function makeLife(scene,{still,up}={}){
   const complain=(p,sec=1.5)=>{p.hit=0;if(angry<ANGRY){angry++;set(p,'mad',sec);}else watch(p);};
   // how far it is clear that way, and whether it is less than r
   const room=(st,p,a,r)=>{for(let d=.4;d<=r;d+=.4){const x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;if(st.map.inside(x,z)||st.map.wall(x,z))return d-.4;}return r;},walled=(st,p,a,r)=>room(st,p,a,r)<r;
-  // thrown, or jumping clear: h is the heading to land at, to the pitch to land in
+  // jumping clear: h is the heading to land at, to the pitch to land in
   function flight(p,vx,vz,vy,h,to){set(p,'air');p.clear=p.over=p.drop=0;p.vx=vx;p.vz=vz;p.vy=vy;p.face=h;p.to=to;p.lie=0;p.v=0;p.T=(vy+Math.sqrt(vy*vy+4*(G_/2)*.8))/G_;}
-  function toss(p,c,st,l){
-    const v=Math.abs(c.v),sg=Math.sign(c.v)||1,fx=Math.cos(c.h)*sg,fz=Math.sin(c.h)*sg;let side=Math.abs(l)>.15?Math.sign(l):p.wit>.5?1:-1;const out=c.h+half*side;
-    let free=room(st,p,out,6.5);
-    // only from dead ahead may they pick the roomier side: from anywhere else the other way is through the truck
-    if(free<4.5&&Math.abs(l)<.35){const other=room(st,p,out+Math.PI,6.5);if(other>free+1){side=-side;free=other;}}
-    // as far as there is room for, and no further
-    const sv=Math.min(4+2*chance(p),Math.max(1.2,(free-.6)/.9)),away=Math.cos(p.h-Math.atan2(fz,fx))>0,h=Math.atan2(fz,fx)+(away?0:Math.PI)+(chance(p)-.5)*.6,fwd=v*.35*(.75+.5*(p.ph*7%1));
-    // on to the front if they had their back to it, on to the back if not. Properly fast, and some go round once more
-    let to=away?half:-half;if(v>17&&p.wit>.45)to+=Math.sign(to)*TAU;
-    flight(p,-Math.sin(c.h)*side*sv+fx*fwd,Math.cos(c.h)*side*sv+fz*fwd,4.5+clamp((v-7)/18*.6+(p.wit*13%1)*.4),h,to);p.dive=0;}
+  // ---------- hit for real ----------
+  // a dozen may be falling at once: the first six in their own skin, the rest drawn as one of the crowd
+  const sims=[...Array(12)].map(makeSim),start=new Float64Array(NJ*3),turned={},DOLLS=6;let frameNo=0;
+  const who=p=>{if(!men[p.as])p.as=men[p.c]?p.c:p.c&1;return men[p.as];};
+  // a point of the figure as the shader would draw it: tipped and twisted about the hips, turned, sized and put down
+  function place(o,k,jx,jy,jz,S,x,gy,z,s){const t=Math.cos(S.roll),u=Math.sin(S.roll),a=Math.cos(S.pitch),b=Math.sin(S.pitch),c=Math.sin(S.h),d=Math.cos(S.h),X=jx*t+jz*u,Z=jz*t-jx*u,Y=jy*a-Z*b,W=jy*b+Z*a;
+    o[k]=x+(X*c+W*d)*s;o[k+1]=gy+(Y+S.hip)*s;o[k+2]=z+(W*c-X*d)*s;}
+  function joints(out,B,S,x,z,s){for(let i=0;i<NJ;i++){const a=(S.a*NJ+i)*3,b=(S.b*NJ+i)*3,J=B.J;place(out,i*3,mix(J[a],J[b],S.w),mix(J[a+1],J[b+1],S.w)-B.lo-.95,mix(J[a+2],J[b+2],S.w),S,x,S.gy,z,s);}return out;}
+  const free=p=>{const R=p.rag;if(!R)return;p.rag=null;R.owner=null;if(R.doll){R.doll.hide();R.doll.busy=false;R.doll=null;}};
+  // the fall begins from what was on the screen, at the speed they had
+  function drop(p,c,st,l){const B=who(p);if(!B)return false;let R=sims.find(q=>!q.owner);if(!R){R=sims.find(q=>q.phase&&!q.doll)||sims.find(q=>q.phase);if(!R)return false;const o=R.owner;free(o);rise(o,R);}
+    const S=p.shown&&p.shown.on===p.as?p.shown:{a:0,b:0,w:0,pitch:0,roll:0,h:p.h,hip:.95+p.y/p.s,gy:groundAt(p.x,p.z)};
+    const flying=p.st==='air',moving=flying||p.st==='stumble'||p.st==='stagger',vx=moving?p.vx:Math.cos(p.h)*p.v,vz=moving?p.vz:Math.sin(p.h)*p.v;
+    R.start(joints(start,B,S,p.x,p.z,p.s),B.J,p.s,vx,flying?p.vy-G_*p.el:0,vz,p.y);R.hit(c,l,chance(p));R.owner=p;R.st=st;p.rag=R;R.man=p.as;
+    let n=0;for(const q of sims)if(q.doll)n++;R.doll=n<DOLLS?B.rag.take():null;if(R.doll){R.doll.busy=true;R.doll.pose(R.out,p.s,p.t);}
+    set(p,'rag');p.v=p.vx=p.vz=0;p.lie=1;p.dive=0;p.rolled=0;p.sat=0;return true;}
+  // where the crowd's figure will lie when it takes over: the points are drawn there before the swap
+  function aim(p,R){const B=men[R.man],o=R.out,F=faceDown(o),s=F?'upF':'upB',f=AT[s][0],ux=o[3]-o[0],uz=o[5]-o[2];p.face2=F?'F':'B';
+    // head towards the way they face when on their front, away from it on their back
+    if(Math.hypot(ux,uz)>.05)p.h=Math.atan2(uz,ux)+(F?0:Math.PI);p.x=o[0];p.z=o[2];p.lie=1;
+    const S={a:f,b:f,w:0,pitch:0,roll:0,h:p.h,hip:-B.low[f]+p.y/p.s,gy:footing(p,1)};joints(R.to,B,S,p.x,p.z,p.s);
+    // never into a wall for the sake of lying straight
+    for(let i=0;i<NJ;i++)if(R.st.map.inside(R.to[i*3],R.to[i*3+2])){R.to[i*3]=mix(R.to[i*3],p.x,.6);R.to[i*3+2]=mix(R.to[i*3+2],p.z,.6);}return f;}
+  // on the ground, ready to get up: exactly the picture they were left in
+  function rise(p,R){const s=p.face2==='F'?'upF':'upB';set(p,'down',.4+.4*p.wit);p.vx=p.vz=0;p.on='flat';p.fade=1;p.last=p.was=AT[s][0];p.pitchW=0;p.lie=1;}
+  function tumble(p,dt,c,st){const R=p.rag;if(!R){p.face2??='B';set(p,'down',.3);return;}R.seen=frameNo;
+    if(!R.phase){const done=R.step(dt,c,st.map);
+      // the thump of landing, once
+      if(R.hard>3.5&&!R.thud){R.thud=1;stat.puffs.push([R.out[0],groundAt(R.out[0],R.out[2]),R.out[2],.8]);}
+      if(done){aim(p,R);R.blend(0);}
+      else{const x=R.out[0],z=R.out[2];if(!st.map.inside(x,z)||st.map.inside(p.x,p.z)){p.x=x;p.z=z;}const h=Math.atan2(R.out[5]-R.out[2],R.out[3]-R.out[0]);if(Math.hypot(R.out[3]-R.out[0],R.out[5]-R.out[2])>.15)p.h=h;}}
+    else{R.blend(clamp(R.k+dt/.45));if(R.k>=1){free(p);rise(p,null);}}}
   function react(p,c,st,nx,nz,l){
-    const v=Math.abs(c.v),sg=Math.sign(c.v)||1,fx=Math.cos(c.h)*sg,fz=Math.sin(c.h)*sg;stat.hits++;stat.hit=Math.max(v,.01);stat.at=[p.x,groundAt(p.x,p.z)+1,p.z];p.hit=1;p.brush=1;p.rolled=0;
-    if(v<2){set(p,'stagger');p.vx=nx*1.1;p.vz=nz*1.1;p.face=Math.atan2(-nz,-nx);}
-    else{p.launched=(p.launched||0)+1;if(v<=7){let side=Math.sign(l)||1;if(Math.abs(l)<.35&&walled(st,p,c.h+half*side,1.8))side=-side;set(p,'stumble');p.vx=-Math.sin(c.h)*side*2.6+fx*v*.35;p.vz=Math.cos(c.h)*side*2.6+fz*v*.35;p.face=Math.atan2(-fz,-fx);}else toss(p,c,st,l);}
+    const v=Math.abs(c.v),sg=Math.sign(c.v)||1,fx=Math.cos(c.h)*sg,fz=Math.sin(c.h)*sg,flying=p.st==='air';stat.hits++;stat.hit=Math.max(v,.01);stat.at=[p.x,groundAt(p.x,p.z)+1,p.z];p.hit=1;p.brush=1;p.rolled=0;
+    if(!flopping(p,c,fx,fz)){
+      if(v<2){set(p,'stagger');p.vx=nx*1.1;p.vz=nz*1.1;p.face=Math.atan2(-nz,-nx);}
+      // shoved: backwards, the way the bumper is going, and a little aside
+      else{p.launched=(p.launched||0)+1;stumble(p,c,st,fx,fz,l);}}
+    else{p.launched=(p.launched||0)+1;if(flying)p.v=0;if(!drop(p,c,st,l))stumble(p,c,st,fx,fz,l);}
     // those nearby turn to see
     for(const q of near)if(q!==p&&q.st==='calm'&&!q.stay&&!q.y&&chance(q)<.7&&Math.hypot(q.x-p.x,q.z-p.z)<11)watch(q,.25+q.wit*.6);}
+  function stumble(p,c,st,fx,fz,l){const v=Math.min(Math.abs(c.v),7);let side=Math.sign(l)||1;if(Math.abs(l)<.35&&walled(st,p,c.h+half*side,1.8))side=-side;const out=1+1.6*clamp(Math.abs(l));set(p,'stumble');p.vx=-Math.sin(c.h)*side*out+fx*v*.55;p.vz=Math.cos(c.h)*side*out+fz*v*.55;p.face=Math.atan2(-fz,-fx);}
+  // a real fall: anything properly fast, and anything that takes them from behind
+  const flopping=(p,c,fx,fz)=>{const v=Math.abs(c.v);return v>4.5||v>2.5&&(p.st==='air'||Math.cos(p.h)*fx+Math.sin(p.h)*fz>-.2);};
   // the nearest the truck's middle line comes to them: a body on the ground is a length, not a point
   function reach(p,c,ch,sh){const L=.85*(p.lie||0),ax=Math.cos(p.h)*L,az=Math.sin(p.h)*L;let best=1e9,nx=0,nz=0;for(let i=L?-1:0;i<=(L?1:0);i++){const x=p.x+ax*i-c.x,z=p.z+az*i-c.z,m=clamp(x*ch+z*sh,-1.75,1.85),dx=x-ch*m,dz=z-sh*m,r=Math.hypot(dx,dz);if(r<best){best=r;nx=dx;nz=dz;}}return[best,nx,nz];}
   function think(p,dt,c,st){
+    if(p.st==='rag')return; // theirs to deal with
     // off the road, or pointing away from it: whoever stands there is not a spectator any more
     const astray=p.stay&&((c.off||0)>3.2||Math.abs(Math.sin(c.h-st.P(c.s-st.s0)[2]))>.3);
     const ch=Math.cos(c.h),sh=Math.sin(c.h),dx=p.x-c.x,dz=p.z-c.z,u=dx*ch+dz*sh,l=-dx*sh+dz*ch,sg=Math.sign(c.v)||1,v=Math.abs(c.v),on=u*sg,ahead=on-1.9,ttc=ahead/Math.max(v,.1),perched=Math.abs(p.y)>.45,
@@ -118,6 +154,10 @@ export function makeLife(scene,{still,up}={}){
     const[r,nx0,nz0]=reach(p,c,ch,sh),standing=!p.hit&&p.st!=='air'&&!GROUND.test(p.st),lead=standing&&v>7?Math.min(.4,v*.02):0;
     if(r>R_TOUCH+lead+.2){p.touching=0;return;}
     const e=r>.05,nx=e?nx0/r:-sh*(l<0?-1:1),nz=e?nz0/r:ch*(l<0?-1:1),push=c.v*(ch*nx+sh*nz),lift=p.st==='air'?p.lift||0:0;
+    // a real fall begins when the bumper gets to them, not a stride before: until then nothing moves them
+    if(!p.hit&&!p.touching&&(standing||p.st==='air')&&lift<1.2&&flopping(p,c,ch*sg,sh*sg)&&Math.abs(l)<1.22&&on>-2.5){
+      if(on-2.4<.22+v*dt){react(p,c,st,nx,nz,l);p.touching=1;return;}
+      if(on>1.9){p.brush=1;return;}}
     if(r<R_TOUCH+(push>.5?lead:0)&&lift<1.2){
       if(standing&&!p.touching&&(push>.4||v>2)){react(p,c,st,nx,nz,l);p.touching=1;}
       else if(!p.hit&&!GROUND.test(p.st)&&p.st!=='flee'&&p.st!=='notice'&&(!p.stay||astray)&&dt){p.side=l<0?-1:1;p.sp2=1.4;set(p,'flee',.6);p.brush=1;}
@@ -147,10 +187,11 @@ export function makeLife(scene,{still,up}={}){
     case'watch':if(p.delay>0){p.delay-=dt;}p.v=Math.max(0,p.v-6*dt);if(c&&!(p.delay>0))turn(p,Math.atan2(c.z-p.z,c.x-p.x),dt,3.5);if(p.tm<0)home(p);break;
     case'stagger':{const k=Math.exp(-dt*6);p.vx*=k;p.vz*=k;p.v=0;turn(p,p.face,dt,10);if(p.el>.5)complain(p,1.2);break;}
     case'stumble':{const k=Math.exp(-dt*(p.el<.45?2:7));p.vx*=k;p.vz*=k;p.v=0;turn(p,p.face,dt,13);if(p.el>.75){p.face2='S';set(p,'down',.4+.4*p.wit);stat.puffs.push([p.x,groundAt(p.x,p.z),p.z,.4]);}break;}
-    case'air':{const k=clamp(p.el/p.T);turn(p,p.face,dt,11);p.pitch=p.to*k*(1.3-.3*k);
+    case'rag':tumble(p,dt,c,st);break;
+    case'air':{const k=clamp(p.el/p.T);turn(p,p.face,dt,11);p.pitch=p.to*k*k*(1.6-.6*k);
       // whoever is still over the bonnet rides up over it, never through it
       p.over=Math.max(0,(p.over||0)-dt);const up=p.over&&p.el<p.T+.6;p.drop=up?0:(p.drop||0)+G_*dt;p.clear=clamp((p.clear||0)+(up?8:-p.drop)*dt,0,1.3);p.lift=Math.max(p.vy*p.el-G_/2*p.el*p.el,p.clear);p.lie=Math.abs(Math.sin(p.pitch));
-      if(k>=1&&p.lift<.04){p.face2=p.to>0?'F':'B';p.pitch=0;p.lift=p.clear=p.over=0;p.lie=1;p.h=p.face;p.vx*=.45;p.vz*=.45;set(p,'down',.4+.4*p.wit);stat.puffs.push([p.x,groundAt(p.x,p.z),p.z,p.dive?.5:1]);}break;}
+      if(k>=1&&p.lift<.04){p.face2=p.to>0?'F':'B';p.pitch=0;p.lift=p.clear=p.over=0;p.lie=1;p.h=p.face;p.vx*=.45;p.vz*=.45;set(p,'down',.4+.4*p.wit);stat.puffs.push([p.x,groundAt(p.x,p.z),p.z,.5]);}break;}
     case'down':{const k=Math.exp(-dt*7);p.vx*=k;p.vz*=k;p.v=0;
       // two in a heap shuffle apart
       const hx=Math.cos(p.h),hz=Math.sin(p.h);for(const q of near)if(q!==p&&(q.st==='down'||q.st==='up')){const a=p.x-q.x,b=p.z-q.z,r=Math.hypot(a,b);
@@ -180,7 +221,11 @@ export function makeLife(scene,{still,up}={}){
     case'watch':if(p.delay>0||p.v>.12)break;if(p.look==='film')return still1('film',0);if(p.look==='laugh'){const k=.5+.5*Math.sin(p.el*11);return seq('laugh',k);}if(p.look==='wave')return cycle(p,dt,'wave',B,1);return cycle(p,dt,'idle',B,1);
     case'stagger':return seq('stumble',Math.sin(Math.PI*clamp(p.el/.5)),'stumble',0,2);
     case'stumble':return seq('stumble',p.el/.75);
-    case'air':{const A=AT.flail[0],S=AT.sprawl[0]+(p.to>0?1:0),k=p.el/p.T,o=p.wit*17,a=(p.el*9+o)%AT.flail[1]|0;if(k<.62)return pair(A+a,A+(a+1)%AT.flail[1],(p.el*9+o)%1,p.pitch,0,'air');const h=(p.T*.62*9+o)%AT.flail[1]|0;return pair(A+h,S,clamp((k-.62)/.3),p.pitch,0,'air');}
+    case'air':{const D=AT.dive[0],S=AT.sprawl[0]+(p.to>0?1:0),k=p.el/p.T;if(k<.3)return pair(D,D+1,clamp(k/.3),p.pitch,0,'air');if(k<.72)return pair(D+1,D+2,clamp((k-.3)/.3),p.pitch,0,'air');return pair(D+2,S,clamp((k-.72)/.28),p.pitch,0,'air');}
+    // falling with no skin of their own: the same fall, drawn as one of the crowd
+    case'rag':{const R=p.rag,D=AT.dive[0]+1;if(!R)break;const o=lying(R.out,turned),S=AT.sprawl[0]+(faceDown(R.out)?1:0),k=clamp(1-(R.out[1]-groundAt(R.out[0],R.out[2])-.3)/.6);const g=R.phase?1:k;let yaw=o.yaw,a=o.pitch,tw=o.twist;
+      // near the road a figure lies on its front or its back, never on an edge: the arms of this pose stick out
+      if(Math.abs(tw)>half){yaw+=Math.PI;a=-a;tw-=Math.sign(tw)*Math.PI;}p.h=half-yaw;a=mix(a,Math.sign(a)*half,g);return pair(R.phase?S:D,S,g,a,tw*(1-.85*g),'rag');}
     case'down':if(p.face2==='S')return still1('stumble',AT.stumble[1]-1,'sat');return still1(flat(p)?'upF':'upB',0,'flat');
     case'up':{if(p.face2==='S')return seq('rise',p.el,'rise');const s=flat(p)?'upF':'upB';if(p.el<.45)return seq(s,p.el/.45,'flat');if(!flat(p))return seq('rise',(p.el-.45)/.55,'rise');
       const u=(p.el-.45)/.55;if(u<.4)return pair(AT.upF[0]+2,AT.knee[0],u/.4,0,0,'rise');if(u<.7)return pair(AT.knee[0],AT.rise[0]+3,(u-.4)/.3,0,0,'rise');return pair(AT.rise[0]+3,AT.rise[0]+4,(u-.7)/.3,0,0,'rise');}
@@ -195,7 +240,9 @@ export function makeLife(scene,{still,up}={}){
     return gait(p,dt,B,p.clip==='walk'?'idle':p.clip);}
   const tab=(T,a)=>{const k=((a/TAU)%1+1)%1*T.length,i=k|0;return mix(T[i%T.length],T[(i+1)%T.length],k-i);};
   const under=(B,f,pitch,roll)=>{if(roll&&f===AT.tuck[0])return tab(B.roll[pitch>0?1:0],roll);return pitch&&B.spin[f]?tab(B.spin[f],pitch):B.low[f];};
-  const GROUND=/^(air|down|up|stumble|stagger|roll)$/;
+  const GROUND=/^(air|down|up|stumble|stagger|roll|rag)$/;
+  // the height a figure is put down at: the ground at the feet, or the highest of it under a body lying down
+  function footing(p,lie){let gy=groundAt(p.x,p.z);if(lie>.3){const hx=Math.cos(p.h)*.75,hz=Math.sin(p.h)*.75,a=groundAt(p.x+hx,p.z+hz),b=groundAt(p.x-hx,p.z-hz),c1=groundAt(p.x-hz*.7,p.z+hx*.7),c2=groundAt(p.x+hz*.7,p.z-hx*.7);gy=mix(gy,Math.max(gy,(a+b)/2,(c1+c2)/2,Math.max(a,b,c1,c2)-.07),lie);}return gy;}
   function folk(st,dt,t,eye,c,live){const L=st.folk;near.length=0;for(const p of L){const ex=p.x-eye.x,ez=p.z-eye.z,d=Math.hypot(ex,ez);p.d=d;
     // far away: only walkers advance, along their path
     if(d>120&&p.st==='calm'){p.as=undefined;if(p.path){p.u+=p.dir*p.sp*dt;const n=p.path.length-2;if(p.u>n){p.u=n;p.dir=-1;}else if(p.u<0){p.u=0;p.dir=1;}[p.x,p.z]=along(p,p.u);p.v=p.sp;}continue;}
@@ -205,43 +252,65 @@ export function makeLife(scene,{still,up}={}){
     const q=dt||(p.st==='calm'&&!p.away?0:live),x0=p.x,z0=p.z;
     if(c&&Math.abs(p.x-c.x)<45&&Math.abs(p.z-c.z)<45)think(p,q,c,st);
     if(q){act(p,q,c,st);// whatever pushed them, nobody covers more than a long stride in a frame
-      {const a=p.x-x0,b=p.z-z0,m=Math.hypot(a,b),most=14*q;if(m>most){p.x=x0+a/m*most;p.z=z0+b/m*most;}}p.away=p.st!=='calm'||!p.path&&Math.hypot(p.x-p.hx,p.z-p.hz)>.6;}
+      {const a=p.x-x0,b=p.z-z0,m=Math.hypot(a,b),most=p.st==='rag'||p.rag?1e9:14*q;if(m>most){p.x=x0+a/m*most;p.z=z0+b/m*most;}}p.away=p.st!=='calm'||!p.path&&Math.hypot(p.x-p.hx,p.z-p.hz)>.6;}
     if(c&&!p.brush&&Math.abs(p.y)<=.45&&p.st!=='air'){const ch=Math.cos(c.h),sh=Math.sin(c.h),u=clamp((p.x-c.x)*ch+(p.z-c.z)*sh,-1.75,1.85);stat.closest=Math.min(stat.closest,Math.hypot(p.x-c.x-ch*u,p.z-c.z-sh*u));}
-    const ex=p.x-eye.x,ez=p.z-eye.z;if(d>13&&(ex*state.fx+ez*state.fz)/d<.45){p.as=undefined;continue;}// someone still on their way here is played by one of the first two, until out of sight
-    if(!men[p.as])p.as=men[p.c]?p.c:p.c&1;const B=men[p.as];if(!B||B.n>=MAXP)continue;
+    const R=p.rag;if(R?.doll)for(const w of R.doll.meshes)w.visible=false;
+    const ex=p.x-eye.x,ez=p.z-eye.z;if(d>13&&(ex*state.fx+ez*state.fz)/d<.45){if(!R)p.as=undefined;continue;}// someone still on their way here is played by one of the first two, until out of sight
+    const B=who(p);if(!B)continue;
+    if(R?.doll){R.doll.pose(R.out,p.s,p.t);stat.people++;if(d<45){const o=R.out;put((o[0]+o[3])/2,groundAt(o[0],o[2]),(o[2]+o[5])/2,p.h);shade(1.5,1);}continue;}
+    if(B.n>=MAXP)continue;
     const[a,b,w0,pitch,roll,key]=frame(p,q,B);let A=a,E=b,w=w0;
     // a new pose is eased into from the last one shown, except where the two are the same picture
-    if(key!==p.on){const same=p.on==='air'&&key==='flat'||p.on==='flat'&&key==='roll'||p.on==='roll'&&key==='flat';p.was=same?A:p.last??A;p.was2=p.pitchW||0;p.on=key;p.fade=same?1:0;}
+    if(key!==p.on){const same=p.on==='air'&&key==='flat'||p.on==='flat'&&key==='roll'||p.on==='roll'&&key==='flat'||p.on==='rag'||key==='rag';p.was=same?A:p.last??A;p.was2=p.pitchW||0;p.on=key;p.fade=same?1:0;}
     if(p.fade<1){p.fade=Math.min(1,p.fade+q*(p.st==='calm'?5.5:8));const k=p.fade;E=w0<.5?a:b;A=p.was;w=k*k*(3-2*k);if(p.fade>=1)p.last=E;}else p.last=w<.5?A:E;p.pitchW=pitch;
     // the hips: never so low that any of them is under the ground
     const i=B.n++*4,j=i/4*3,lie=p.st==='down'?(p.face2==='S'?.45:1):p.st==='up'?clamp(1-p.el*1.7)*(p.face2==='S'?.45:1):p.st==='stumble'?.45*clamp(p.el/.7):p.st==='roll'?1:p.st==='air'?Math.abs(Math.sin(pitch)):0;if(p.st!=='air')p.lie=lie;
-    const need=-mix(under(B,A,pitch,roll),under(B,E,pitch,roll),w);let hip;
-    if(p.st==='air')hip=Math.max(.95+p.lift/p.s,need);else if(GROUND.test(p.st))hip=need;else hip=p.y<0?.95:Math.max(.95,need);
-    let gy=groundAt(p.x,p.z);if(p.lie>.3){const hx=Math.cos(p.h)*.75,hz=Math.sin(p.h)*.75,a=groundAt(p.x+hx,p.z+hz),b=groundAt(p.x-hx,p.z-hz),c1=groundAt(p.x-hz*.7,p.z+hx*.7),c2=groundAt(p.x+hz*.7,p.z-hx*.7);gy=mix(gy,Math.max(gy,(a+b)/2,(c1+c2)/2,Math.max(a,b,c1,c2)-.07),p.lie);}
-    B.iP.array[i]=p.x;B.iP.array[i+1]=gy;B.iP.array[i+2]=p.z;B.iP.array[i+3]=half-p.h;B.iA.array[i]=A;B.iA.array[i+1]=E;B.iA.array[i+2]=w;B.iA.array[i+3]=p.s;B.iC.array.set(p.t,j);B.iR.array[j]=pitch;B.iR.array[j+1]=hip+p.y/p.s;B.iR.array[j+2]=roll;stat.people++;if(d<45&&p.y<.6){put(p.x,gy,p.z,p.h);shade(mix(.95,1.9,p.lie||0),.95);}}}
-  // a cow that is touched shoves back or steps aside; it is far too heavy to go anywhere else
-  const cows=new WeakMap();
-  function herd(st,dt,c){for(const b of st.herd()){if(b===st.data.bull)continue;let m=cows.get(b);
-    if(c){const dx=b.position.x-c.x,dz=b.position.z-c.z;if(Math.abs(dx)<5&&Math.abs(dz)<5){const ch=Math.cos(c.h),sh=Math.sin(c.h),u=clamp(dx*ch+dz*sh,-1.75,1.85),ex=dx-ch*u,ez=dz-sh*u,r=Math.hypot(ex,ez);
-      if(r<1.65&&Math.abs(c.v)>.3&&!m?.t){if(!m){m={legs:limbs(b),n:0,t:0,y:b.rotation.y};cows.set(b,m);}const side=Math.sign(-dx*sh+dz*ch)||1;m.t=1e-6;m.shove=m.n++%2===1;m.x=b.position.x;m.z=b.position.z;m.ax=-sh*side;m.az=ch*side;m.from=b.rotation.y;
-        // facing: the truck to shove it, the way out to step clear (a cow's nose is +z)
-        m.to=m.shove?Math.atan2(c.x-b.position.x,c.z-b.position.z):Math.atan2(m.ax,m.az);}}}
-    if(!m||!m.t||!dt)continue;m.t+=dt;const k=clamp(m.t/1.3),e=k*k*(3-2*k);b.rotation.y=m.from+wrap(m.to-m.from)*clamp(k*2.5);
-    const far=m.shove?Math.sin(Math.min(1,k*1.6)*Math.PI)*.3:e*1.2,dirx=m.shove?Math.sin(m.to):m.ax,dirz=m.shove?Math.cos(m.to):m.az,x=m.x+dirx*far,z=m.z+dirz*far;if(!st.map.wall(x,z)&&!st.map.inside(x,z))b.position.set(x,groundAt(x,z),z);b.userData.up=1;
-    m.legs.gait(m.t*9,k<1?.3*Math.sin(Math.PI*k)+.02:0);if(m.t>2.2){for(const n of['L_Thigh','R_Thigh','L_Calf','R_Calf','L_UpperArm','R_UpperArm','L_Forearm','R_Forearm'])m.legs.set(n,0);m.t=0;}}}
+    let need=-mix(under(B,A,pitch,roll),under(B,E,pitch,roll),w),hip,gy,px=p.x,pz=p.z;
+    if(p.st==='rag'&&p.rag){const o=p.rag.out;gy=groundAt(o[0],o[2]);px=o[0];pz=o[2];hip=Math.max((o[1]-gy)/p.s,need+.06+.2*Math.abs(Math.sin(roll)))-p.y/p.s;}
+    else{if(p.st==='air')hip=Math.max(.95+p.lift/p.s,need);else if(GROUND.test(p.st))hip=need;else hip=p.y<0?.95:Math.max(.95,need);gy=footing(p,p.lie);}
+    {const S=p.shown??={};S.on=p.as;S.a=A;S.b=E;S.w=w;S.pitch=pitch;S.roll=roll;S.h=p.h;S.hip=hip+p.y/p.s;S.gy=gy;}
+    B.iP.array[i]=px;B.iP.array[i+1]=gy;B.iP.array[i+2]=pz;B.iP.array[i+3]=half-p.h;B.iA.array[i]=A;B.iA.array[i+1]=E;B.iA.array[i+2]=w;B.iA.array[i+3]=p.s;B.iC.array.set(p.t,j);B.iR.array[j]=pitch;B.iR.array[j+1]=hip+p.y/p.s;B.iR.array[j+2]=roll;stat.people++;if(d<45&&p.y<.6){put(px,gy,pz,p.h);shade(mix(.95,1.9,p.lie||0),.95);}}}
+  // A cow that sees the truck coming turns away and walks off; one that is touched trots, or shoves back first. She goes only
+  // where she is facing and her legs count the metres, so she never glides. She is far too heavy to be thrown.
+  const cows=new WeakMap(),STRIDE=1.55;
+  function herd(st,dt,c){for(const b of st.herd()){if(b===st.data.bull)continue;let m=cows.get(b);const B=b.position;
+    if(c){const dx=B.x-c.x,dz=B.z-c.z;if(Math.abs(dx)<11&&Math.abs(dz)<11){const v=Math.abs(c.v),d=c.h+c.slip+(c.v<0?Math.PI:0),ch=Math.cos(c.h),sh=Math.sin(c.h),u=clamp(dx*ch+dz*sh,-1.75,1.85),r=Math.hypot(dx-ch*u,dz-sh*u),
+        ahead=dx*Math.cos(d)+dz*Math.sin(d),wide=-dx*Math.sin(d)+dz*Math.cos(d),hit=r<1.65&&v>.3,near=v>1.5&&ahead>-1&&ahead<4+v*.7&&Math.abs(wide)<3.4;
+      if((hit||near)&&!(m?.t>0&&(m.hit||!hit))){if(!m){m={legs:limbs(b),n:0,ph:0,v:0};cows.set(b,m);}const side=Math.sign(wide)||1;
+        m.t=hit?2.6:2.2;m.hit=hit;m.shove=hit&&m.n++%2===1?.55:0;m.face=Math.atan2(-dz,-dx);m.to=d+side*(hit?1.25:1.05);m.fast=hit?2.6:1.5;
+        // no room that way: the other
+        if(st.map.wall(B.x+Math.cos(m.to)*2.5,B.z+Math.sin(m.to)*2.5))m.to=d-side*1.25;}}}
+    if(!m||!dt||m.t<=0&&m.v<.02&&!m.still)continue;m.t-=dt;if(m.shove>0)m.shove-=dt;
+    // the nose of the model is +z
+    const h=half-b.rotation.y,want=m.shove>0?m.face:m.t>0?m.to:h,e=wrap(want-h);b.rotation.y-=clamp(e*4,-2.4,2.4)*dt;
+    const goal=m.shove>0||m.t<=0?0:m.fast*clamp(1.15-Math.abs(e)*.6,.25,1);m.v+=clamp(goal-m.v,-3*dt,4*dt);const step=m.v*dt+(m.shove>0?Math.sin(clamp(m.shove/.55)*TAU)*.9*dt:0),h2=half-b.rotation.y,x=B.x+Math.cos(h2)*step,z=B.z+Math.sin(h2)*step;
+    if(st.map.wall(x+Math.cos(h2),z+Math.sin(h2))||shoreAt(x,z)<4)m.v=0;else b.position.set(x,groundAt(x,z),z);
+    b.userData.up=.25;const turning=Math.abs(e)>.2?1:0;m.ph+=(m.v*dt/STRIDE+turning*(m.v<.3?.5*dt:0))*TAU;const a=.3*clamp(m.v/.7+turning*.4);m.legs.gait(m.ph,a);m.still=a>.001;}}
   function drawCar(v,eye){const ex=v.x-eye.x,ez=v.z-eye.z,d=Math.hypot(ex,ez);if(d>320||d<3.4&&Math.abs(eye.y-v.y-1)<2.4||d>16&&(ex*state.fx+ez*state.fz)/d<.4)return;const B=cars[v.m];if(!B||B.n>=MAXC)return;put(v.x,v.y,v.z,v.h,v.p,v.r);const i=B.n++;for(const o of B.meshes){o.setMatrixAt(i,O.matrix);if(o.instanceColor)o.setColorAt(i,C.set(v.c));}stat.cars++;if(d<90)shade(CARS[v.m].len*1.28,2.75);}
   // traffic keeps to its lane, its distance and the speed the bend allows; it stops for the truck
-  function traffic(st,dt,c){for(const v of st.traffic){const[ax,az,ah]=st.P(v.u+v.d*7,v.l??1),turn=Math.abs(Math.atan2(Math.sin(ah-v.h0),Math.cos(ah-v.h0)));let tail=2.6,go=clamp(v.top*(1-turn*1.1),2.5,v.top);if(c){const vx=Math.cos(v.h),vz=Math.sin(v.h),dx=c.x-v.x,dz=c.z-v.z,u=dx*vx+dz*vz,l=Math.abs(-dx*vz+dz*vx);if(u>0&&u<8+v.v*1.3&&l<2.2)go=u<7?0:Math.min(go,(u-6)*1.1);
+  // Somebody ran into them: from then on crash.js moves them. rock is the body on its springs after a blow
+  const rock=(v,dt)=>{if(!v.rk&&!v.rv&&!v.pk&&!v.pv)return;for(let n=Math.ceil(dt*120),q=dt/n;n-->0;){v.rv=(v.rv||0)-((v.rk||0)*95+(v.rv||0)*5)*q;v.rk=clamp((v.rk||0)+v.rv*q,-.2,.2);v.pv=(v.pv||0)-((v.pk||0)*130+(v.pv||0)*6)*q;v.pk=clamp((v.pk||0)+v.pv*q,-.09,.09);}if(Math.abs(v.rk)+Math.abs(v.rv)+Math.abs(v.pk)+Math.abs(v.pv)<.004)v.rk=v.rv=v.pk=v.pv=0;v.r+=v.rk;v.p+=v.pk;};
+  function traffic(st,dt,c){for(const v of st.parked)if(v.moved||v.loose||v.rk||v.rv){v.moved=false;seat(v);rock(v,dt);}
+    for(const v of st.traffic){if(v.loose&&!rejoin(st,v,c)){seat(v);rock(v,dt);continue;}const[ax,az,ah]=st.P(v.u+v.d*7,v.l??1),turn=Math.abs(Math.atan2(Math.sin(ah-v.h0),Math.cos(ah-v.h0)));let tail=2.6,go=clamp(v.top*(1-turn*1.1),2.5,v.top);if(c){const vx=Math.cos(v.h),vz=Math.sin(v.h),dx=c.x-v.x,dz=c.z-v.z,u=dx*vx+dz*vz,l=Math.abs(-dx*vz+dz*vx);if(u>0&&u<8+v.v*1.3&&l<2.2)go=u<7?0:Math.min(go,(u-6)*1.1);
       // nose and tail count too: a truck standing across the road must not be pushed into a house. Touching means standing still
       for(let f=-1.35;f<1.6;f+=1.425){const ex=dx+Math.cos(c.h)*f,ez=dz+Math.sin(c.h)*f,eu=ex*vx+ez*vz,el=Math.abs(-ex*vz+ez*vx);if(eu>-1&&el<2){if(eu<3.6){go=0;if(el<1.85)v.v=0;}else if(eu<6)go=Math.min(go,(eu-3.6)*1.5);}}
       // the truck is on its tail: a local knows this road, and does not hold anybody up
-      if(go&&v.d>0&&u<0&&u>-34&&l<4)tail=9,go=Math.max(go,clamp(Math.abs(c.v)+3,6,27)*(1-turn*.9));}for(const w of st.traffic)if(w!==v&&w.d===v.d){const g=(w.u-v.u)*v.d;if(g>0&&g<14)go=Math.min(go,Math.max(0,g-7));}
-    v.v+=clamp(go-v.v,-9*dt,tail*dt);v.u+=v.v*v.d*dt;if(v.u*v.d>v.end){v.u=-v.end*v.d;}const[x,z,h]=st.P(v.u,v.l??st.map.lat(v.u));v.x=x;v.z=z;v.h0=h;v.h=h+(v.d<0?Math.PI:0);seat(v);}}
-  function update(dt,t,eye,truck,slots,show,real=dt){for(const B of men)if(B)B.n=0;for(const B of cars)if(B)B.n=0;bn=0;stat.people=stat.cars=0;grp.visible=blob.visible=show;dives=angry=0;loose.step(real,slots,truck,eye,show,stat.warm);if(!show){for(const s of slots)for(const p of s?.folk||[])p.as=undefined;return;}
+      if(go&&v.d>0&&u<0&&u>-34&&l<4)tail=9,go=Math.max(go,clamp(Math.abs(c.v)+3,6,27)*(1-turn*.9));}// a car across the road ahead: stop, whoever put it there
+    for(const L of[st.traffic,st.parked])for(const w of L)if(w!==v&&(w.loose||w.home&&L===st.parked)){const dx=w.x-v.x,dz=w.z-v.z,u=dx*Math.cos(v.h)+dz*Math.sin(v.h);if(u>0&&u<16&&Math.abs(-dx*Math.sin(v.h)+dz*Math.cos(v.h))<1.9)go=Math.min(go,Math.max(0,(u-6)*1.2));}
+    for(const w of st.traffic)if(w!==v&&w.d===v.d&&!w.loose){const g=(w.u-v.u)*v.d;if(g>0&&g<14)go=Math.min(go,Math.max(0,g-7));}
+    v.v+=clamp(go-v.v,-9*dt,tail*dt);v.u+=v.v*v.d*dt;if(v.u*v.d>v.end){v.u=-v.end*v.d;}const[x,z,h]=st.P(v.u,v.l??st.map.lat(v.u));v.x=x;v.z=z;v.h0=h;v.h=h+(v.d<0?Math.PI:0);
+    // on the way back to its lane: what is left of the detour, and the nose where that leads
+    if(v.off){const o=v.off,k=detour(v,0),x1=x+o.x*k,z1=z+o.z*k,q=detour(v,v.v*dt),s=(k-q)/Math.max(v.v*dt,1e-4),a=Math.atan2((-o.z*Math.cos(v.h)+o.x*Math.sin(v.h))*s,1);v.x=x1;v.z=z1;v.h+=mix(o.h,a,ss(0,5,o.s));}
+    seat(v);rock(v,dt);}}
+  function update(dt,t,eye,truck,slots,show,real=dt){frameNo++;for(const B of men)if(B)B.n=0;for(const B of cars)if(B)B.n=0;bn=0;near_=slots;stat.people=stat.cars=0;grp.visible=blob.visible=show;dives=angry=0;loose.step(real,slots,truck,eye,show,stat.warm);dolls.visible=show;if(!show){for(const q of sims)if(q.owner){const p=q.owner;if(!q.phase)aim(p,q);free(p);rise(p,null);}for(const s of slots)for(const p of s?.folk||[])p.as=undefined;return;}
     if(truck){put(truck.x,truck.y,truck.z,truck.h,truck.pitch,truck.roll);if(!truck.air)shade(6.1,3.1);}
     if(stat.warm&&truck){const x=truck.x+Math.cos(truck.h)*9,z=truck.z+Math.sin(truck.h)*9;CARS.forEach((_,m)=>drawCar({m,x,y:truck.y,z,h:0,p:0,r:0,c:'#888888'},eye));}
     for(const s of slots){if(!s||Math.hypot(s.patch.x-eye.x,s.patch.z-eye.z)>900)continue;if(s.folk){folk(s,still?0:dt,still?0:t,eye,truck,dt);herd(s,dt,truck);}traffic(s,still?0:dt,truck);for(const v of s.parked)drawCar(v,eye);for(const v of s.traffic)drawCar(v,eye);for(const b of s.herd()){const d=Math.hypot(b.position.x-eye.x,b.position.z-eye.z);if(d<60){put(b.position.x,b.position.y,b.position.z,-b.rotation.y+half);shade(2.6,1.3);}}}
+    // a place that has been left takes its fallen with it
+    for(const q of sims)if(q.owner&&q.seen!==frameNo){const p=q.owner;free(p);rise(p,null);}
+    // while loading, every copy is drawn once, in front of the truck: shaders, buffers and shadows are made then
+    for(const B of men)if(B)B.rag.all.forEach((D,i)=>{if(stat.warm&&truck){const x=truck.x+Math.cos(truck.h)*(6+i),z=truck.z+Math.sin(truck.h)*(6+i),gy=groundAt(x,z);for(let k=0;k<NJ;k++){start[k*3]=x+B.J[k*3];start[k*3+1]=gy+B.J[k*3+1];start[k*3+2]=z+B.J[k*3+2];}D.pose(start,1,[1,1,1]);D.warm=1;}else if(D.warm){D.warm=0;if(!D.busy)D.hide();}});
     for(const B of men)if(B){for(const w of B.meshes){w.visible=B.n>0;w.geometry.instanceCount=B.n;}if(B.n)B.iP.needsUpdate=B.iA.needsUpdate=B.iC.needsUpdate=B.iR.needsUpdate=true;}for(const B of cars)if(B)for(const o of B.meshes){o.visible=B.n>0;o.count=B.n;if(B.n){o.instanceMatrix.needsUpdate=true;if(o.instanceColor)o.instanceColor.needsUpdate=true;}}blob.count=bn;blob.instanceMatrix.needsUpdate=true;}
-  return{ready:got,update,seat,stat,loose,men};
+  return{ready:got,update,seat,stat,loose,men,sims};
 }
 export const someone=(R,o)=>{const k=.55+R()*.6,w=R();return{c:R()*7|0,clip:'idle',h:R()*6.28,ph:R(),s:.95+R()*.09,st:'calm',wit:R(),v:0,y:0,pitch:0,tm:0,vx:0,vz:0,vy:0,t:w<.35?[1,1,1]:w<.55?[k,k*.92,k*.8]:w<.75?[k*.7,k*.85,k*1.15]:w<.88?[k*1.2,k*.62,k*.55]:[k*.8,k*1.05,k*.75],...o};};

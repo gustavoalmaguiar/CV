@@ -1,5 +1,5 @@
 // Nobody may slide: people move only the way they face, and never without taking steps. usage: gait.mjs [zone]
-import {open,jump} from './lib.mjs';const z=+process.argv[2]||1,{g,wait,done}=await open({w:460,h:520});await jump(g,z);await wait(4000);
+import {open,jump} from './lib.mjs';const z=+process.argv[2]||1,{g,wait,done}=await open({w:460,h:520,init:()=>{window.keepPictures=true;}});await jump(g,z);await wait(4000);
 // slip: how far people move compared with how far their legs carry them
 // and the baked walk must really move the legs
 const legs=await g.evaluate(()=>{let m=0;__game.dbg.scene.traverse(q=>{const v=q.material?.userData?.u?.vat;if(!v)return;const a=v.value.image.data,n=q.material.userData.u.vn0.value;for(let i=0;i<n;i+=3){let lo=1e9,hi=-1e9;for(let f=8;f<24;f++){const z=a[(f*n+i)*4+2];lo=Math.min(lo,z);hi=Math.max(hi,z);}m=Math.max(m,(hi-lo)/8000);}});return m});

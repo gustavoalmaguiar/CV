@@ -4,6 +4,11 @@ const SHADOW=THREE.BackSide; // front faces would stripe themselves in low sun
 // The houses come in two files: what can be seen from the first stop, then the rest of the island while you play.
 const S=768;
 const read=n=>n.then(gunzip).then(unpackBuildings);
+// Houses that stand in the road as mapped, cut back to its edge. By the house's centre ("x,z"): the direction [x,z] its
+// near wall is pushed, and how far in metres. Walls, roof and footprint shrink together, so what is seen is what is solid.
+export const TRIM={
+  '-5249,7113':[.722,.692,2]}; // São Mateus, the corner house on the first left: the street ran 0.6 m from its wall
+const trim=([ux,uz,k],F,V)=>{const t=F.map(p=>p[0]*ux+p[1]*uz),lo=Math.min(...t),hi=Math.max(...t);for(const p of[...F,...V]){const d=k*(hi-(p[0]*ux+p[1]*uz))/(hi-lo);p[0]+=ux*d;p[1]+=uz*d;}};
 // one mesh's worth per square of the island, written straight into arrays of the right size: no copy to stall a frame
 async function shape({buf,ids},colour,list){
   const D=new DataView(buf),ch={},H=[];
@@ -11,6 +16,7 @@ async function shape({buf,ids},colour,list){
   for(const c of Object.values(ch)){c.p=new Float32Array(c.v*3);c.n=new Int8Array(c.v*4);c.u=new Float32Array(c.v*4);c.k=new Uint8Array(c.v*4);await breathe();}
   const at=(c,x,y,z,nx,ny,nz,u,v,L,Hh,K,a,b,pt)=>{const i=c.i++,p=c.p,n=c.n,U=c.u,q=c.k,j=i*3,l=i*4;p[j]=x;p[j+1]=y;p[j+2]=z;n[l]=nx*127;n[l+1]=ny*127;n[l+2]=nz*127;U[l]=u;U[l+1]=v;U[l+2]=L;U[l+3]=Hh;q[l]=K;q[l+1]=a;q[l+2]=b;q[l+3]=pt;};
   for(let seed=0;seed<H.length;seed++){let[k,c]=H[seed];const cx=D.getInt16(k,true),cz=D.getInt16(k+2,true),K=D.getUint8(k+4),h=D.getUint8(k+5)/10,nf=D.getUint8(k+6),nr=D.getUint8(k+7),nt=D.getUint8(k+8),ng=D.getUint8(k+9);k+=10;const F=[],V=[];for(let i=0;i<nf;i++,k+=4)F.push([D.getInt16(k,true)/100,D.getInt16(k+2,true)/100]);for(let i=0;i<nr;i++,k+=6)V.push([D.getInt16(k,true)/100,D.getInt16(k+2,true)/100,D.getUint16(k+4,true)/100]);
+    const cut=TRIM[cx+','+cz];if(cut)trim(cut,F,V);
     const a=colour[ids[seed]*2],b=colour[ids[seed]*2+1];
     let lo=1e9,hi=-1e9;for(const f of F){const g=groundAt(cx+f[0],cz+f[1]);lo=Math.min(lo,g);hi=Math.max(hi,g);}const y=lo+(hi-lo)*.6,X=cx-c.x,Z=cz-c.z,base=lo-2;list.push([cx,cz,Math.sqrt(nf*8),K,y+h,F]);
     for(let i=0;i<nf;i++){const p=F[i],q=F[(i+1)%nf],dx=q[0]-p[0],dz=q[1]-p[1],L=Math.hypot(dx,dz)||1,nx=dz/L,nz=-dx/L;const w=[[p,base,0],[p,y+h,0],[q,y+h,L],[p,base,0],[q,y+h,L],[q,base,L]];for(const[e,yy,u]of w)at(c,X+e[0],yy,Z+e[1],nx,0,nz,u,yy-y,L,h,K,a,b,0);}

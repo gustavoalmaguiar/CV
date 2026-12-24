@@ -1,6 +1,6 @@
 // Porto Martins, "Off the rocks". Full speed down to a ramp of black lava, over the sea, press to flip.
 // The challenge places the truck itself (ctx.puppet): a short run-up, an arc, a splash, and back onto the road.
-import * as THREE from 'three';import {G,fx,rep,groundAt,roadAt,rng,clamp,mix,ss,NOISE,breathe,LEAN,keep} from './core.js';import {VM,merge,box,cyl,ball,paint,materials} from './kit.js';import {beast,run} from './stage.js';import {someone} from './life.js';
+import * as THREE from 'three';import {G,fx,rep,groundAt,roadAt,rng,clamp,mix,ss,NOISE,breathe,LEAN,keep,shoreAt} from './core.js';import {VM,merge,box,cyl,ball,paint,materials} from './kit.js';import {beast,run} from './stage.js';import {someone} from './life.js';
 import {register} from './challenge.js';import {emit} from './bus.js';
 
 // where the island gives it: a black shore 60 m from the stop with open sea beyond. [x,z] from the middle of the patch, and the heading
@@ -96,18 +96,22 @@ async function build(stage,{world}){
   const k=kit(),g=new THREE.Group(),R=rng(7),X=stage.patch.x+SPOT[0],Z=stage.patch.z+SPOT[1],P=S={stage,x:X,z:Z,g,t:0,judges:[],fans:[],swim:[],drip:0};
   // black rock along the water, clear of the run-up, and an islet out in the bay for the judges
   const{lava,concrete}=await mats();await breathe();
-  const rocks=new THREE.InstancedMesh(k.rock,lava,750);let n=0;const clear=FANS.map(([k,s])=>spot(S,k,s)),stone=(x,y,z,sx,sy,sz)=>{if(n>=750||clear.some(q=>Math.hypot(x-q.x,z-q.z)<sx+.55))return;O.position.set(x,y,z);O.rotation.set(R()*.5,R()*6.3,R()*.5);O.scale.set(sx,sy,sz);O.updateMatrix();rocks.setMatrixAt(n,O.matrix);const c=.014+R()*R()*.03;rocks.setColorAt(n++,C.setRGB(c*.9,c*.95,c));};
+  const rocks=new THREE.InstancedMesh(k.rock,lava,750);let n=0;const clear=FANS.map(([k,s])=>spot(S,k,s)),stone=(x,y,z,sx,sy,sz)=>{if(n>=750||clear.some(q=>Math.hypot(x-q.x,z-q.z)<sx+.55))return;
+    // anything that sticks out above the downhill side of where it lies is a thing to hit
+    if(y+sy+.25*sx-Math.min(groundAt(x-sx,z),groundAt(x+sx,z),groundAt(x,z-sz),groundAt(x,z+sz))>.55&&shoreAt(x,z)>-4)solid(stage,x,z,x,z,99,(sx+sz)*.5);O.position.set(x,y,z);O.rotation.set(R()*.5,R()*6.3,R()*.5);O.scale.set(sx,sy,sz);O.updateMatrix();rocks.setMatrixAt(n,O.matrix);const c=.014+R()*R()*.03;rocks.setColorAt(n++,C.setRGB(c*.9,c*.95,c));};
   for(let i=0;i<2000&&n<360;i++){const a=R()*TAU,r=Math.sqrt(R())*40,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r,rx=x-X,rz=z-Z,back=-(rx*UX+rz*UZ),side=-rx*UZ+rz*UX,y=groundAt(x,z);
-    if(back>13&&Math.abs(side)<5.2)continue;if(back>-4&&back<=13&&Math.abs(side)<5)continue;const shore=y<6.5;if(!shore&&R()<.85||!stage.map.free(x,z,1.5))continue;const s=(shore?.45:.25)+R()*R()*(shore?1.6:.6);stone(x,y-s*.25,z,s*(1+R()*.6),s*(.45+R()*.45),s);if(s>.9&&y>.3)solid(stage,x,z,x,z,99,s*.9);}
+    if(back>13&&Math.abs(side)<5.2)continue;if(back>-4&&back<=13&&Math.abs(side)<5)continue;const shore=y<6.5;if(!shore&&R()<.85||!stage.map.free(x,z,1.5))continue;const s=(shore?.45:.25)+R()*R()*(shore?1.6:.6);stone(x,y-s*.25,z,s*(1+R()*.6),s*(.45+R()*.45),s);}
   const isle=spot(S,-38,8.5);P.isle=isle;solid(stage,isle.x,isle.z,isle.x,isle.z,99,4.2);for(let i=0;i<90;i++){const a=R()*TAU,r=Math.sqrt(R())*3.6,s=.55+R()*.85;stone(isle.x+Math.cos(a)*r,-.6+R()*.6*(1-r/4),isle.z+Math.sin(a)*r,s,s*.75,s);}
   // boulders banked against both flanks and tumbled off the end
   for(let i=0;i<230;i++){const k0=-3+R()*19,side=(i%2?1:-1)*(3.35+R()*R()*2.6),q=spot(S,k0,side),y=groundAt(q.x,q.z),h=k0>LIP?mix(0,RISE,(FOOT-k0)/(FOOT-LIP))*clamp(1-(Math.abs(side)-3.3)/1.6):0,s=.2+R()*R()*.6;stone(q.x,Math.max(y,-.2)+h*(.2+R()*.65)-s*.1,q.z,s*(1+R()*.5),s*(.55+R()*.4),s);}
   // and columns of it down the face under the lip, to the water
   for(let i=0;i<110;i++){const u=R(),k0=mix(LIP-.8,-3.5,u),side=(R()-.5)*7.4,q=spot(S,k0,side),top=mix(Math.min(groundAt(q.x,q.z),.4)-.8,surface(S,LIP)-.8,ss(-3.2,LIP,k0)),s=.35+R()*R()*.8;stone(q.x,top-s*.5,q.z,s,s*(.8+R()*.9),s);}
   rocks.count=n;rocks.receiveShadow=rocks.castShadow=true;rocks.computeBoundingSphere();g.add(rocks);
+  // the slip stands proud of the hill: nobody drives into its side, or up it except by taking the jump
+  {const A=[[1,-4.6],[FOOT-1,-4.6],[FOOT-1,4.6],[1,4.6]].map(([k,s])=>spot(S,k,s));A.forEach((a,i)=>{const b=A[(i+1)%4];for(let j=0;j<3;j++)solid(stage,mix(a.x,b.x,j/3),mix(a.z,b.z,j/3),mix(a.x,b.x,(j+1)/3),mix(a.z,b.z,(j+1)/3),99,.2);});}
   const ramp=new THREE.Mesh(deck(S),concrete);ramp.receiveShadow=true;g.add(ramp);
   const bits=new THREE.Mesh(iron(S),VM);bits.castShadow=true;g.add(bits);await breathe();
-  const rock=new THREE.Mesh(await tongue(S),lava);rock.castShadow=rock.receiveShadow=true;g.add(rock);const track=new THREE.Mesh(apron(S),concrete);track.receiveShadow=true;g.add(track);
+  const rock=new THREE.Mesh(await tongue(S),lava);rock.castShadow=rock.receiveShadow=true;g.add(rock);const track=new THREE.Mesh(apron(S),concrete);track.name='paving';track.receiveShadow=true;g.add(track);
   // no grass through the concrete
   {const mid=spot(S,16);G.uPad.value.set(mid.x,mid.z,UX,UZ);}
   for(const side of[-3.2,3.2]){const a=spot(S,FOOT,side),b=spot(S,-1,side);solid(stage,a.x,a.z,b.x,b.z,99,.2);}

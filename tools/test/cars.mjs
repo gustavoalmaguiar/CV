@@ -1,0 +1,29 @@
+// Crashes between cars. On open ground: momentum is kept, energy never grows, an off-centre hit spins, nothing stays inside
+// anything. Then in the streets: the truck goes through traffic and parked cars at random, and the traffic finds its way back.
+// usage: cars.mjs [zone ...]
+import {open,jump} from './lib.mjs';
+const zones=process.argv.slice(2).map(Number),{g,shot,wait,done}=await open({limit:58});let bad=0;const say=(ok,...m)=>{if(!ok)bad=1;console.log(ok?'PASS':'FAIL',...m);};
+await jump(g,2);await wait(300);
+const res=await g.evaluate(()=>{__game.pause(true);const d=__game.dbg,D=d.D,c=d.c,st=d.slots[d.find(2)],{a,h,near}=st.data.runway,X=a[0]+Math.cos(h)*(near-150),Z=a[1]+Math.sin(h)*(near-150),DT=1/90,out={};
+  const M=2000,I=M*((4.66)**2+(1.84)**2)/12/.8,car=(u,l,dh=0,m=0)=>({m,x:X+Math.cos(h)*u-Math.sin(h)*l,z:Z+Math.sin(h)*u+Math.cos(h)*l,h:h+dh,c:'#888',p:0,r:0,y:0});
+  const run=(cars,{v=25,l=0,dh=0,go=0,sec=3})=>{const S={solid:{},s0:st.s0,parked:cars,traffic:[],map:{inside:()=>false,lat:()=>1.25}};S.near=(x,z,o)=>o;D.enter(S);D.put(st.s0-60);Object.assign(c,{x:X-Math.sin(h)*l,z:Z+Math.cos(h)*l,h:h+dh,v,slip:0,spin:0,y:d.ground(X,Z)});
+    const o={hit:0,spin:0,overlap:0,nan:0,grow:0,mom:0};let e0=null;const E=()=>{let e=.5*M*c.v*c.v+.5*I*(c.spin||0)**2;for(const q of cars)if(q.im)e+=.5/q.im*(q.vx**2+q.vz**2)+.5/q.iI*q.w**2;return e;},P=()=>{let x=M*c.v*Math.cos(c.h+c.slip),z=M*c.v*Math.sin(c.h+c.slip);for(const q of cars)if(q.im){x+=q.vx/q.im;z+=q.vz/q.im;}return x*Math.cos(h)+z*Math.sin(h);};
+    for(let i=0;i<sec*90;i++){const e=E(),p=P(),was=S.loose?.size||0;D.step(DT,{go,steer:0,assist:false});const e2=E();if(c.bump){o.hit=Math.max(o.hit,c.hit);if(!was&&S.loose?.size)o.mom=+((P()-p)/Math.max(1,p)).toFixed(3);}o.grow=Math.max(o.grow,(e2-e)/Math.max(e,1e4));o.spin=Math.max(o.spin,...cars.map(q=>Math.abs(q.w||0)));for(const q of[c,...cars])if(!Number.isFinite(q.x+q.z+q.h))o.nan++;}
+    o.v=+c.v.toFixed(1);o.turned=+((c.h-h-dh)*57.3).toFixed(0);o.hit=+o.hit.toFixed(1);o.spin=+o.spin.toFixed(2);o.grow=+o.grow.toFixed(3);o.moved=cars.map(q=>+Math.hypot(q.x-(q.home?.x??q.x),q.z-(q.home?.z??q.z)).toFixed(1));o.turn=cars.map(q=>Math.round((q.h-(q.home?.h??q.h))*57.3));
+    // worst overlap left when all is still: corners of one inside another
+    const L=[{x:c.x,z:c.z,h:c.h,hl:2.33,hw:.92},...cars.filter(q=>q.hl)];for(const p of L)for(const q of L)if(p!==q)for(const sx of[-1,1])for(const sy of[-1,1]){const wx=p.x+Math.cos(p.h)*sx*p.hl-Math.sin(p.h)*sy*p.hw-q.x,wz=p.z+Math.sin(p.h)*sx*p.hl+Math.cos(p.h)*sy*p.hw-q.z,u=Math.abs(wx*Math.cos(q.h)+wz*Math.sin(q.h)),w=Math.abs(-wx*Math.sin(q.h)+wz*Math.cos(q.h));o.overlap=Math.max(o.overlap,Math.min(q.hl-u,q.hw-w));}o.overlap=+Math.max(0,o.overlap).toFixed(2);return o;};
+  out.rear=run([car(12,0)],{});out.side=run([car(12,0,Math.PI/2)],{});out.corner=run([car(12,1.2)],{});out.tail=run([car(12,1.3,Math.PI/2)],{});out.touch=run([car(6,0)],{v:1.5});out.shove=run([car(6,0,Math.PI/2)],{v:2,go:1,sec:4});
+  out.row=run([car(10,0),car(14.6,.2),car(19.3,-.2),car(24,.1)],{v:29});out.pile=run([car(12,.4,.5,3),car(15,-1.6,1.9),car(17,1.5,-.7,2),car(20,-.4,2.4,5),car(23,1,.2)],{v:36,go:1});
+  __game.pause(false);D.enter(st);D.put(st.s0-60);return out;});
+for(const[k,r]of Object.entries(res)){const spins=/corner|tail/.test(k)?r.spin>.8:true;say(!r.nan&&(r.grow<.06||k==='shove')/* that one has the throttle down */&&Math.abs(r.mom)<.03&&r.overlap<.12&&spins&&r.moved[0]>.05,k.padEnd(6),JSON.stringify(r));}
+for(const z of zones.length?zones:[1,3]){await jump(g,z);await wait(250);const r=await g.evaluate(z=>{__game.pause(true);const d=__game.dbg,D=d.D,c=d.c,st=d.slots[d.find(z)],eye=d.cam.position.clone();let seed=11,t=0,run=0;const R=()=>(seed=seed*16807%2147483647)/2147483647,o={hits:0,most:0,inHouse:0,nan:0,into:0,held:0,ms:0,steps:0,worst:0,lane:0,of:st.traffic.length};
+    const life=()=>{t+=1/45;eye.set(c.x-8,c.y+3,c.z);d.life.update(1/45,t,eye,c,d.slots,true);};
+    for(let n=0;n<14;n++){const all=[...st.parked,...st.traffic].filter(v=>Math.abs(v.x-st.patch.x)<300&&Math.abs(v.z-st.patch.z)<300),v=all[R()*all.length|0],a=R()*6.28;D.put(st.s0-20);Object.assign(c,{x:v.x-Math.cos(a)*14,z:v.z-Math.sin(a)*14,h:a,v:12+R()*24});if(D.inside()||all.some(w=>w!==v&&Math.hypot(w.x-c.x,w.z-c.z)<5))continue;
+      for(let i=0;i<220;i++){const q=performance.now();D.step(1/90,{go:1,steer:(R()-.5)*.6,assist:false});const ms=performance.now()-q;o.ms+=ms;o.steps++;o.worst=Math.max(o.worst,ms);if(c.bump===1)o.hits++;if(i%2)life();
+        // how far the truck and a car are inside one another, corner by corner; for one step after a hard blow it may be a little
+        let deep=0;if(!c.air)for(const w of[...st.parked,...st.traffic])if(w.hl&&Math.abs(w.x-c.x)<6&&Math.abs(w.z-c.z)<6){const T={x:c.x,z:c.z,h:c.h,hl:2.3,hw:.92};for(const[p,q]of[[T,w],[w,T]])for(const sx of[-1,1])for(const sy of[-1,1]){const X=p.x+Math.cos(p.h)*sx*p.hl-Math.sin(p.h)*sy*p.hw-q.x,Z=p.z+Math.sin(p.h)*sx*p.hl+Math.cos(p.h)*sy*p.hw-q.z;deep=Math.max(deep,Math.min(q.hl-Math.abs(X*Math.cos(q.h)+Z*Math.sin(q.h)),q.hw-Math.abs(-X*Math.sin(q.h)+Z*Math.cos(q.h))));}}
+        o.into=Math.max(o.into,deep);run=deep>.2?run+1:0;o.held=Math.max(o.held,run);o.most=Math.max(o.most,st.loose?.size||0);for(const w of st.loose||[]){if(st.map.inside(w.x,w.z))o.inHouse++;if(!Number.isFinite(w.x+w.h))o.nan++;}if(c.wet)break;}}
+    // leave, and give them a minute
+    D.put(st.s0+100);for(let i=0;i<45*40;i++){D.step(1/45,{go:0,steer:0});life();}o.lane=st.traffic.filter(v=>!v.loose&&!v.off).length;o.ms=+(o.ms/o.steps).toFixed(3);o.worst=+o.worst.toFixed(2);o.into=+o.into.toFixed(2);D.put(st.s0-60);__game.pause(false);return o;},z);
+  say(!r.nan&&!r.inHouse&&r.into<.6&&r.held<9&&r.hits>3&&r.ms<.25,'streets of',z,JSON.stringify(r));}
+console.log(bad?'FAIL':'PASS cars');await done(bad);

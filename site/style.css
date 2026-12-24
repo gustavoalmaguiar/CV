@@ -104,3 +104,5 @@ body:has(#trial.on) #hint{top:calc(13vh + 140px)}body:has(#trial.count.on) #hint
 /* holding a thumb on the screen must not select text or open a menu. The CV and the address stay selectable */
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}#cv,#end .me{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 @media(pointer:coarse){.line a{display:inline-flex;align-items:center;min-height:44px}#qs{min-height:44px}}
+/* a side quest nobody has found yet, close by */
+#near{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:2px;opacity:0;transition:opacity .35s;pointer-events:none;font-size:13px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000a}#near.on{opacity:1}#near b{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#ffb02e;color:#12304a;font-size:21px;font-weight:900;text-shadow:none;box-shadow:0 2px 8px #0005}.cv #near,.end #near,.title #near{opacity:0}

@@ -31,10 +31,10 @@ await runway(250);await g.evaluate(()=>{__game.dbg.c.v=22;__game.dbg.keys.u=1;})
 const air=await g.evaluate(()=>({boost:+__game.dbg.c.boost.toFixed(2),why:__game.dbg.c.why,air:__game.dbg.c.air}));await g.evaluate(()=>__game.dbg.keys.u=0);say(!air.air&&air.why==='air','air time pays a boost',JSON.stringify(air));
 // ---------- a clumsy player, 30 runs at every stop ----------
 for(const z of zones){await jump(g,z);const r=await g.evaluate(async z=>{__game.pause(true);const d=__game.dbg,D=d.D,c=d.c,tour=d.tour,st=d.slots[d.find(z)],s0=tour.stops[z],RUN={algar:[-120,0,86],barbara:[-212,-92,-14]},rn=RUN[tour.names[z]]||[-120,0,135];D.enter(st);const start=Math.max(s0+rn[0],14),end=s0+rn[2],eye=d.cam.position.clone(),DT=1/90,o={runs:30,done:0,longest:0,backOuts:0,fades:0,drifts:0,mostSlip:0};
-  for(let n=1;n<=30;n++){let seed=n*7919+z*131;const R=()=>(seed=seed*16807%2147483647)/2147483647;for(let i=0;i<4;i++)R();D.put(start);let t=0,next=0,steer=0,drift=false,go=1,at={x:c.x,z:c.z,t:0},was=0,slid=false;
+  for(let n=1;n<=30;n++){let seed=n*7919+z*131;const R=()=>(seed=seed*16807%2147483647)/2147483647;for(let i=0;i<4;i++)R();D.put(start);let t=0,next=0,steer=0,drift=false,go=1,at={x:c.x,z:c.z,t:0},was=0,slid=false,knocked=-9;
     for(;t<30;t+=DT){if(t>next){next=t+.1+R()*1.3;const q=R();steer=q<.45?0:q<.72?1:-1;drift=R()<.25;go=R()<.06?-1:1;if(go<0)next=t+.2+R()*.5;}
       D.step(DT,{go,steer,drift,assist:true});if((t*90|0)%2===0){eye.set(c.x-8,c.y+3,c.z);d.life.update(2*DT,t,eye,c,d.slots,true);if(d.life.stat.hit){c.v*=.9;d.life.stat.hit=0;}}
-      if(c.back>0&&!was)o.backOuts++;was=c.back>0;if(c.drift&&!slid)o.drifts++;slid=!!c.drift;if(!c.air)o.mostSlip=Math.max(o.mostSlip,Math.abs(c.slip)*57.3);
+      if(c.back>0&&!was)o.backOuts++;was=c.back>0;if(c.drift&&!slid)o.drifts++;slid=!!c.drift;if(c.skid>0)knocked=t;if(!c.air&&Math.abs(t-knocked)>.4)o.mostSlip=Math.max(o.mostSlip,Math.abs(c.slip)*57.3);
       // stuck: throttle held, and never three metres from where it was
       if(go<0||Math.hypot(c.x-at.x,c.z-at.z)>3)at={x:c.x,z:c.z,t:0};else{at.t+=DT;o.longest=Math.max(o.longest,at.t);}
       // what the game does when it gives up, or the truck swims or leaves the map

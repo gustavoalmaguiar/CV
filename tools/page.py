@@ -82,10 +82,10 @@ page=f'''<!DOCTYPE html>
 <header id="hero"><h1>Gustavo Aguiar</h1><p>Engineering manager, building AI platforms in Lisbon. I grew up on this island. Take the truck and have a look around.</p>
 <button id="drive" aria-describedby="wait"><span class="lbl">Drive</span><span class="spin" aria-hidden="true"></span></button><button class="plain" data-cv>Just the CV</button><span id="wait" class="sr" role="status">Loading the island</span>
 <p id="beat" hidden></p>
-<p class="keys"><kbd>↑</kbd> drives, and the road steers for you. <kbd>←</kbd> <kbd>→</kbd> to wander off it.</p><p class="touch">Hold anywhere to drive. Slide sideways to steer.</p></header>
+<p class="keys"><kbd>↑</kbd> drives, and the road steers until you do. <kbd>←</kbd> <kbd>→</kbd> take the wheel.</p><p class="touch">Hold anywhere to drive. Slide sideways to steer.</p></header>
 <nav id="top"><button data-cv>CV</button><button id="snd" aria-pressed="true" aria-label="Sound">{SPK}</button></nav>
 <script>{GATE}</script>
-<div id="goal" aria-hidden="true"><b></b><span></span></div>
+<div id="goal" aria-hidden="true"><b></b><span></span></div><div id="near" aria-hidden="true"><b>?</b><span></span></div>
 <aside id="card" aria-live="polite"></aside>
 <p id="hint" role="status"></p>
 <button id="horn">Honk</button>
