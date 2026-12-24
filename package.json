@@ -23,6 +23,7 @@
     "flight": "node tools/test/flight.mjs",
     "deploy": "sh tools/deploy.sh",
     "live": "node tools/test/live.mjs",
+    "loading": "node tools/test/loading.mjs",
     "pace": "node tools/test/pace.mjs",
     "runway": "node tools/test/runway.mjs",
     "score": "node tools/test/score.mjs",

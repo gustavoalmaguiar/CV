@@ -67,11 +67,11 @@ const W=new Worker(new URL('./worker.js',import.meta.url));let id=0;const wait={
 export const work=(m,t=[])=>new Promise((r,j)=>{m.id=++id;wait[id]=[r,j];W.postMessage(m,t)});
 // ---------- data ----------
 const A=new URL('../assets/',import.meta.url).href;export const asset=n=>A+n;
-let done=0,total=0,shown=0;export const progress={cb:null};const FIRST=40; // about what a first visit asks for: they come in waves, and the figure must not step back
-const tick=()=>progress.cb?.(shown=Math.max(shown,Math.min(1,++done/Math.max(total,FIRST))));
-export const get=async(n,t='json')=>{total++;// a server that never answers counts as no answer, so that whoever waits can try again
-  const stop=new AbortController(),late=setTimeout(()=>stop.abort(),45000),r=await fetch(A+n,{signal:stop.signal}).finally(()=>clearTimeout(late));if(!r.ok)throw Error(n+' '+r.status);// not r.blob(): Chrome fails it ("Failed to fetch") when the preload it came from is still arriving
-  const v=t==='blob'?new Blob([await r.arrayBuffer()],{type:r.headers.get('content-type')||''}):await r[t]();tick();return v;};
+// While the title screen waits, files report their bytes as they come in, so the percentage also moves inside a big one.
+const gate=globalThis.gate,counted=async r=>{const all=[],rd=r.body.getReader();let n=0;for(;;){const{done,value}=await rd.read();if(done)break;all.push(value);gate.got(r.url,n+=value.length);}return new Response(new Blob(all));};
+export const get=async(n,t='json')=>{// a server that never answers counts as no answer, so that whoever waits can try again
+  const stop=new AbortController(),late=setTimeout(()=>stop.abort(),45000),r=await fetch(A+n,{signal:stop.signal}).finally(()=>clearTimeout(late));if(!r.ok)throw Error(n+' '+r.status);const q=gate&&!gate.ready&&r.body?await counted(r):r;// not r.blob(): Chrome fails it ("Failed to fetch") when the preload it came from is still arriving
+  return t==='blob'?new Blob([await q.arrayBuffer()],{type:r.headers.get('content-type')||''}):q[t]();};
 const pixels=async n=>{const b=await createImageBitmap(await get(n,'blob'),{colorSpaceConversion:'none',premultiplyAlpha:'none'});const c=document.createElement('canvas');c.width=b.width;c.height=b.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0);const d=x.getImageData(0,0,b.width,b.height);b.close();c.width=c.height=0;return d;};
 // what is made once and used by several places: a place that leaves must not throw it away, nor empty its arrays
 export function keep(x){const seen=new Set(),go=o=>{if(!o||typeof o!=='object'||ArrayBuffer.isView(o)||seen.has(o))return;seen.add(o);if(o.isBufferGeometry||o.isTexture)o.userData.keep=true;

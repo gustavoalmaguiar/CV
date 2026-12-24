@@ -74,6 +74,7 @@ npm run cows              # cows walk aside, they never glide
 npm run people            # nobody sinks, floats or is launched twice
 npm run score -- points   # points, stop, finale
 npm run radio -- play     # the radio. Alone: a busy computer freezes the audio clock
+npm run loading -- 10     # the percentage on Drive: honest, never backwards. Takes a line speed in Mbit, `phone`, `pressed`
 npm run ui                # map, CV, Back, Escape, Space
 npm run touch -- drive    # phone controls: drive, drift
 npm run gait -- 1         # nobody slides, and legs really move
@@ -86,7 +87,7 @@ npm run ablate -- 0       # what each part of the frame costs
 npm run hitch -- 1        # CPU profile of the flight from stop 1 to 2
 ```
 
-Live at https://gustavoaaguiar.com. `npm run deploy` checks and copies `site/` to the ssh host `home` (or `DEPLOY_HOST`). Run the `playtest` skill first, and deploy only when Gustavo asks. Scripts are kept by browsers for hours, so `tools/pack.mjs` stamps a version on every script address in the uploaded copy: import code only as `'./file.js'`. `sh tools/try.sh` puts a private copy at a secret address, to play on a phone first; the next deploy removes it. `npm run live` times a first visit; keep it under 7 s on a 30 Mbit line. Island data the first screen waits for is announced in `DATA` in `tools/page.py`; everything else is asked for by the code, after it. `docs/GAME.md` is the design of the game.
+Live at https://gustavoaaguiar.com. `npm run deploy` checks and copies `site/` to the ssh host `home` (or `DEPLOY_HOST`). Run the `playtest` skill first, and deploy only when Gustavo asks. Scripts are kept by browsers for hours, so `tools/pack.mjs` stamps a version on every script address in the uploaded copy: import code only as `'./file.js'`. `sh tools/try.sh` puts a private copy at a secret address, to play on a phone first; the next deploy removes it. `npm run live` times a first visit; keep it under 7 s on a 30 Mbit line. The percentage counts bytes against `WEIGHT` in `tools/page.py`: when the first visit gets heavier or lighter, `npm run loading` fails and gives the new figure. Island data the first screen waits for is announced in `DATA` in `tools/page.py`; everything else is asked for by the code, after it. `docs/GAME.md` is the design of the game.
 
 Tests use Google's separate test browser when it is installed (`npx @puppeteer/browsers install chrome@stable --path ~/.cache/chrome-for-testing`). Without it, on a Mac, they refuse to start unless your own Chrome is open, because an invisible one would keep it from opening. Browser tests need Chrome and a real GPU. Set `CHROME` if it is not found. They stop at the first page error. Run legs in parallel to save time, but run `perf`, `flight`, `ablate` and `hitch` alone.
 

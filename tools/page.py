@@ -43,18 +43,27 @@ MODS=[T3+'build/three.module.min.js']+[T3+'examples/jsm/'+m for m in('utils/Buff
 # only what the island itself is made of: main.js asks for the rest once this is in, so the first of the work can start while they arrive
 DATA=['height.bin','coast.webp','cover.webp','ground.webp','tour.json','buildings0.bin','far.json','stage_pmartins.json']
 PRE=''.join(f'<link rel="modulepreload" href="{m}"{" crossorigin" if m.startswith("http") else ""}>' for m in MODS)+'<link rel="preload" href="world/island.wasm" as="fetch" crossorigin>'+''.join(f'<link rel="preload" href="assets/{m}" as="fetch" crossorigin>' for m in DATA)
+# what a first visit downloads before the game starts, unpacked, in bytes. npm run loading says when it has changed
+WEIGHT=13390000
 # Runs as the title screen is parsed, long before the game's modules arrive: a press on Drive is kept and app.js
 # acts on it when the island is ready. Until then these keys and canvas touches must not reach the half-built game.
-GATE='''(()=>{const B=document.body,d=document.getElementById('drive'),say=document.getElementById('wait'),off=()=>B.classList.contains('cv')||B.classList.contains('nogl');
+GATE='''(()=>{const B=document.body,ring=document.querySelector('.spin'),num=ring.lastChild,d=document.getElementById('drive'),say=document.getElementById('wait'),off=()=>B.classList.contains('cv')||B.classList.contains('nogl');
 const g=window.gate={ready:false,pressed:false,held:null,
 press(){if(g.pressed||off())return;g.pressed=true;d.classList.add('go');d.setAttribute('aria-busy','true');say.textContent='Loading the island. The drive starts when it is ready.';},
 drop(){g.pressed=false;g.held=null;d.classList.remove('go');d.removeAttribute('aria-busy');say.textContent='Loading the island';}};
 d.onclick=g.press;
+// How far the loading is: 88 points are the bytes that are in, the last 12 are main.js building the first place.
+// The figure eases towards that and never steps back. It says 99 until the game really can be driven.
+const files=new Map();let sum=0,built=0,shown=0,was=-1;
+g.got=(url,n)=>{const o=files.get(url)||0;if(n>o){files.set(url,n);sum+=n-o;}};g.built=k=>built=Math.max(built,k);
+try{new PerformanceObserver(l=>{for(const e of l.getEntries())if(!/fonts/.test(e.name))g.got(e.name,e.decodedBodySize||0);}).observe({type:'resource',buffered:true});}catch{}
+let then=performance.now();const step=now=>{if(g.ready)return;const to=88*Math.min(1,sum/WEIGHT)+12*built;shown+=(to-shown)*(1-Math.exp(-(now-then)/140));then=now;
+const n=Math.min(99,Math.round(shown));if(n!==was){was=n;num.textContent=n+'%';ring.style.setProperty('--p',n);}requestAnimationFrame(step);};requestAnimationFrame(step);
 addEventListener('keydown',e=>{if(g.ready||!/^(Arrow(Up|Down|Left|Right)|Key[WASDR]|Space|Enter|NumpadEnter)$/.test(e.code))return;e.stopImmediatePropagation();if(e.metaKey||e.ctrlKey||e.altKey||off())return;
 const up=e.code==='ArrowUp'||e.code==='KeyW';if(up||/Space|Enter/.test(e.code)&&!e.target.closest('button,a')){e.preventDefault();g.press();if(up)g.held=e.code;}},true);
 addEventListener('keyup',e=>{if(e.code===g.held)g.held=null;},true);addEventListener('blur',()=>g.held=null);
 addEventListener('pointerdown',e=>{if(g.ready||e.target.id!=='view')return;e.stopImmediatePropagation();if(e.pointerType!=='mouse')g.press();},true);
-try{if(localStorage.getItem('sound')==='off')document.getElementById('snd').setAttribute('aria-pressed','false');}catch{}})();'''
+try{if(localStorage.getItem('sound')==='off')document.getElementById('snd').setAttribute('aria-pressed','false');}catch{}})();'''.replace('WEIGHT',str(WEIGHT))
 # the speaker, with waves while sound is on and a cross while it is off
 SPK='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="box" d="M11 4.5 6.2 8.8H3v6.4h3.2L11 19.5z"/><path class="on" d="M15 9a4.2 4.2 0 0 1 0 6M17.8 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="off" d="m15 9.3 5.4 5.4m0-5.4L15 14.7"/></svg>'
 # the passport: ten slots, the first stamped before you start
@@ -80,7 +89,7 @@ page=f'''<!DOCTYPE html>
 <body class="title"><!--email_off-->
 <canvas id="view" tabindex="-1" aria-label="A red pickup on Terceira. Arrow keys drive."></canvas>
 <header id="hero"><h1>Gustavo Aguiar</h1><p>Engineering manager, building AI platforms in Lisbon. I grew up on this island. Take the truck and have a look around.</p>
-<button id="drive" aria-describedby="wait"><span class="lbl">Drive</span><span class="spin" aria-hidden="true"></span></button><button class="plain" data-cv>Just the CV</button><span id="wait" class="sr" role="status">Loading the island</span>
+<button id="drive" aria-describedby="wait"><span class="lbl">Drive</span><span class="spin" aria-hidden="true"><i></i><b>0%</b></span></button><button class="plain" data-cv>Just the CV</button><span id="wait" class="sr" role="status">Loading the island</span>
 <p id="beat" hidden></p>
 <p class="keys"><kbd>↑</kbd> drives, and the road steers until you do. <kbd>←</kbd> <kbd>→</kbd> take the wheel.</p><p class="touch">Hold anywhere to drive. Slide sideways to steer.</p></header>
 <nav id="top"><button data-cv>CV</button><button id="snd" aria-pressed="true" aria-label="Sound">{SPK}</button></nav>
